@@ -16,7 +16,7 @@ pub static NRF52832: CatalogEntry = CatalogEntry {
     name: "nrf52832",
     summary: "nRF52832-QFAA: Cortex-M4F at 64 MHz, 512 KiB flash, 64 KiB RAM, PPI, UARTE0 (no RADIO)",
     media: &["firmware"],
-    source: include_str!("../../../machines/nrf52832.machine"),
+    source: include_str!("../machines/nrf52832.machine"),
 };
 
 /// A Nordic nRF52840-QIAA, as on the nRF52840 DK: the 52832's core with
@@ -29,7 +29,7 @@ pub static NRF52840: CatalogEntry = CatalogEntry {
     name: "nrf52840",
     summary: "nRF52840-QIAA: Cortex-M4F at 64 MHz, 1 MiB flash, 256 KiB RAM, P0/P1, PPI, UARTE0/1 (no RADIO, USBD, QSPI)",
     media: &["firmware"],
-    source: include_str!("../../../machines/nrf52840.machine"),
+    source: include_str!("../machines/nrf52840.machine"),
 };
 
 /// Add this family's boards, chip templates and built-in images to `c`, and

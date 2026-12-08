@@ -269,7 +269,7 @@ fn ctr(aes: &Aes128, nonce: &[u8; 13], data: &mut [u8]) {
 fn mic(aes: &Aes128, nonce: &[u8; 13], tag: &[u8; 16]) -> [u8; MIC] {
     let mut s0 = counter_block(nonce, 0);
     aes.encrypt_block(&mut s0);
-    core::array::from_fn(|i| tag[i] ^ s0[i])
+    ::core::array::from_fn(|i| tag[i] ^ s0[i])
 }
 
 /// Bluetooth LE CCM encryption of one PDU payload: the ciphertext followed by

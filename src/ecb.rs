@@ -138,8 +138,8 @@ pub(crate) mod tests {
         let space = ram_space();
         let ecb = build(&Props::new()).unwrap();
         ecb.attach_bus(&space, RequesterId(1));
-        let key: [u8; 16] = core::array::from_fn(|i| i as u8);
-        let text: [u8; 16] = core::array::from_fn(|i| (i as u8) * 0x11);
+        let key: [u8; 16] = ::core::array::from_fn(|i| i as u8);
+        let text: [u8; 16] = ::core::array::from_fn(|i| (i as u8) * 0x11);
         space.write_bytes(0x2000_0100, &key, MemAttrs::DEFAULT).unwrap();
         space.write_bytes(0x2000_0110, &text, MemAttrs::DEFAULT).unwrap();
         ecb.poke(ECBDATAPTR, 0x2000_0100);

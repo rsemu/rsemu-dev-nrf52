@@ -45,7 +45,7 @@ use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
+use ::core::fmt;
 
 use crate::core::device::{Device, DeviceClass, Export, ExportId, RealizeCtx, ResetKind};
 use crate::core::error::Result;
@@ -377,7 +377,7 @@ impl Device for Ppi {
 
     fn export(&self, which: ExportId) -> Option<Export> {
         (which == ExportId::NRF_EVENTS).then(|| {
-            Export::Opaque(Arc::clone(&self.fabric) as Arc<dyn core::any::Any + Send + Sync>)
+            Export::Opaque(Arc::clone(&self.fabric) as Arc<dyn ::core::any::Any + Send + Sync>)
         })
     }
 }

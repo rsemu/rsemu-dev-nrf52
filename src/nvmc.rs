@@ -125,7 +125,7 @@ impl MemOps for Program {
         }
         let mut old = [0u8; 4];
         store.read_at(offset, &mut old)?;
-        let new: [u8; 4] = core::array::from_fn(|i| old[i] & src[i]);
+        let new: [u8; 4] = ::core::array::from_fn(|i| old[i] & src[i]);
         store.write_at(offset, &new)
     }
 }

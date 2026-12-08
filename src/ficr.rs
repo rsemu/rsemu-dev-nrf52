@@ -86,7 +86,7 @@ impl Ficr {
         let flash_kb: u64 = r.or("flash-kb", 512u64)?;
         let seed: u64 = r.or("seed", 1u64)?;
         r.finish()?;
-        let Ok(variant): core::result::Result<[u8; 4], _> = variant.as_bytes().try_into() else {
+        let Ok(variant): ::core::result::Result<[u8; 4], _> = variant.as_bytes().try_into() else {
             return Err(Error::Config {
                 at: "variant".to_string(),
                 message: "a variant is four characters, as \"AAE0\"".to_string(),

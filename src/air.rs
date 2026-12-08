@@ -81,11 +81,11 @@
 //! recorder (`Recorder::recording()` costs a log), registering [`sink`], or
 //! lets the seal wire it. There is no second, unrecorded path.
 
+use ::core::fmt;
 use alloc::collections::VecDeque;
 use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::error::Result;
 use crate::core::hosts::{HostKind, HostObjects};
@@ -118,7 +118,7 @@ pub const FLAG_CRC: u8 = 4;
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if another kind of host object holds the name, or
+/// [`crate::core::Error::Config`] if another kind of host object holds the name, or
 /// the table is sealed onto a recorder with no channel for it.
 pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Air>> {
     hosts.open(KIND, name, Air::new)
@@ -166,7 +166,7 @@ pub fn sink(air: &Arc<Air>) -> Arc<dyn InputSink> {
     }))
 }
 
-fn make_sink(object: &Arc<dyn core::any::Any + Send + Sync>) -> Option<Arc<dyn InputSink>> {
+fn make_sink(object: &Arc<dyn ::core::any::Any + Send + Sync>) -> Option<Arc<dyn InputSink>> {
     Some(sink(&Arc::clone(object).downcast::<Air>().ok()?))
 }
 

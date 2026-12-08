@@ -354,7 +354,7 @@ struct State {
 impl State {
     fn new() -> State {
         State {
-            regs: core::array::from_fn(|i| CONFIG[i].2),
+            regs: ::core::array::from_fn(|i| CONFIG[i].2),
             state: st::DISABLED,
             tick: 0,
             step: None,
@@ -629,7 +629,7 @@ impl Radio {
     fn ready_at(s: &mut State) -> u64 {
         let now = s.tick;
         let fast = s.reg(MODECNF0) & 1 != 0;
-        let at = if core::mem::take(&mut s.tifs_armed) && !fast {
+        let at = if ::core::mem::take(&mut s.tifs_armed) && !fast {
             s.last_end + u64::from(s.reg(TIFS)) * US
         } else if fast {
             now + RAMP_FAST
@@ -699,8 +699,8 @@ impl Radio {
         let (cfg, ptr, incoming, dacnf, dab, dap) = {
             let mut s = self.state.lock();
             let cfg = s.cfg();
-            let dab: [u32; 8] = core::array::from_fn(|n| s.reg(DAB + 4 * n as u32));
-            let dap: [u32; 8] = core::array::from_fn(|n| s.reg(DAP + 4 * n as u32));
+            let dab: [u32; 8] = ::core::array::from_fn(|n| s.reg(DAB + 4 * n as u32));
+            let dap: [u32; 8] = ::core::array::from_fn(|n| s.reg(DAP + 4 * n as u32));
             let dacnf = s.reg(DACNF);
             let f = s.flight.as_mut().expect("receiving");
             (cfg, f.ptr, f.incoming.take().expect("a packet"), dacnf, dab, dap)
@@ -941,7 +941,7 @@ impl Peripheral for Radio {
         if offset == POWER && value & 1 == 0 {
             // Powering the block off puts it back to its reset state.
             let tick = s.tick;
-            let air = core::mem::take(&mut s.air);
+            let air = ::core::mem::take(&mut s.air);
             *s = State::new();
             s.tick = tick;
             s.air = air;

@@ -57,6 +57,7 @@
 //! v4.7.1, BSD-3-Clause, © Nordic Semiconductor ASA). No emulator source of any
 //! licence was consulted (`ROADMAP.md` §1).
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -64,7 +65,6 @@ use alloc::string::{String, ToString};
 use alloc::sync::{Arc, Weak};
 use alloc::vec;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, RealizeCtx, ResetKind, SinkPin};
 use crate::core::device::{Export, ExportId};
@@ -107,7 +107,7 @@ pub const IRQ_PIN: &str = "irq";
 const CHAIN_LIMIT: usize = 256;
 
 /// The Data RAM window EasyDMA reaches.
-const DMA_RAM: core::ops::Range<u64> = 0x2000_0000..0x4000_0000;
+const DMA_RAM: ::core::ops::Range<u64> = 0x2000_0000..0x4000_0000;
 
 /// The bit an event at `offset` has in `INTEN` and in the event bitmap.
 #[inline]
@@ -491,7 +491,7 @@ impl<P: Peripheral> Shared<P> {
         }
         self.republish();
         self.refresh_irq();
-        let drives = core::mem::take(&mut ctx.drives);
+        let drives = ::core::mem::take(&mut ctx.drives);
         if !drives.is_empty() {
             let outs = self.hub.outs.lock().clone();
             for (line, level) in drives {
