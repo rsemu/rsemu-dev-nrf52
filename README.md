@@ -1,5 +1,10 @@
 # rsemu-dev-nrf52
 
+[![CI](https://github.com/rsemu/rsemu-dev-nrf52/actions/workflows/ci.yml/badge.svg)](https://github.com/rsemu/rsemu-dev-nrf52/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/rsemu-dev-nrf52.svg)](https://crates.io/crates/rsemu-dev-nrf52)
+[![docs.rs](https://img.shields.io/docsrs/rsemu-dev-nrf52)](https://docs.rs/rsemu-dev-nrf52)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Nordic nRF52 peripherals and boards for the rsemu emulator.
 
 Part of [rsemu](https://github.com/rsemu/rsemu), a multiplatform emulator in
