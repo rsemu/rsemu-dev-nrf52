@@ -36,13 +36,13 @@ exclude = [
 [dependencies]
 rsemu-core = { version = "0.2", default-features = false }
 rsemu-bus = { version = "0.2", default-features = false }
-rsemu-cpu-arm = { version = "0.2", default-features = false, optional = true }
+rsemu-cpu-arm = { version = "0.3", default-features = false, optional = true }
 purecrypto = { version = "0.10", default-features = false, features = ["hash", "ec", "cipher"], optional = true }
 
 [dev-dependencies]
 # The core the integration tests' catalog composes beside this crate and the
 # buses (tests/common/mod.rs).
-rsemu-cpu-arm = { version = "0.2", features = ["cpu-arm-v7m", "cpu-arm-v7m-fp"] }
+rsemu-cpu-arm = { version = "0.3", features = ["cpu-arm-v7m", "cpu-arm-v7m-fp"] }
 
 [features]
 # `std` is a default feature, as in rsemu: `--no-default-features` is the
