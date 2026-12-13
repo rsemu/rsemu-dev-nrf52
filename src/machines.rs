@@ -45,7 +45,10 @@ pub(crate) fn register(c: &mut Catalog) -> crate::core::Result<()> {
     {
         crate::cpu::arm::register(c)?;
         c.add_machine(&NRF52832)?;
-        c.add_template("nrf52832-chip", include_str!("../machines/nrf52832-chip.machine"))?;
+        c.add_template(
+            "nrf52832-chip",
+            include_str!("../machines/nrf52832-chip.machine"),
+        )?;
     }
     #[cfg(feature = "machine-nrf52840")]
     {
