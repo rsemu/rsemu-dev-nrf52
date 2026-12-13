@@ -10,6 +10,17 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.5](https://github.com/rsemu/rsemu-dev-nrf52/compare/v0.2.4...v0.2.5) - 2026-12-13
+
+### Other
+
+- build sibling crates only for components that need them
+- publish releases using crates.io trusted publishing
+- point the nRF52832 board to the split radio API
+- point source references at the extracted modules
+- import split crates directly in nRF52
+- align contributor guidance with the split repositories
+- show a runnable catalog example and the local checkout layout
 ## [0.2.4](https://github.com/rsemu/rsemu-dev-nrf52/compare/v0.2.3...v0.2.4) - 2026-12-13
 
 ### Added
