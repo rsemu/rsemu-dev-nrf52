@@ -66,20 +66,20 @@ use alloc::sync::{Arc, Weak};
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::device::{Device, DeviceClass, RealizeCtx, ResetKind, SinkPin};
-use crate::core::device::{Export, ExportId};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::sched::{LazyHandle, LazyLink};
-use crate::core::space::{
+use crate::ppi::Fabric;
+use rsemu_core::device::{Device, DeviceClass, RealizeCtx, ResetKind, SinkPin};
+use rsemu_core::device::{Export, ExportId};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::{BindCtx, Instance};
+use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::sched::{LazyHandle, LazyLink};
+use rsemu_core::space::{
     AddressSpace, MemAttrs, MemOps, MemResult, Region, RegionRef, RequesterId,
 };
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{AtomicU64, LockRank, Mutex, Ordering};
-use crate::core::wire::{FanIn, Level, WireId, WireSink, WireSource};
-use crate::dev::nrf52::ppi::Fabric;
-use crate::machine::realize::{BindCtx, Instance};
-use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{AtomicU64, LockRank, Mutex, Ordering};
+use rsemu_core::wire::{FanIn, Level, WireId, WireSink, WireSource};
 
 /// Where the peripherals start: instance `n` is at `APB_BASE + n * 0x1000`.
 pub const APB_BASE: u32 = 0x4000_0000;
@@ -753,7 +753,7 @@ impl CommonProps {
     /// # Errors
     ///
     /// For an `id` above 63 or a `ppi` that is not a link.
-    pub fn read(r: &mut crate::core::props::Reader<'_>) -> Result<CommonProps> {
+    pub fn read(r: &mut rsemu_core::props::Reader<'_>) -> Result<CommonProps> {
         let id = r.or_range("id", 0u64, 0..=63)? as u32;
         let ppi = r.optional_link("ppi")?.map(|l| l.as_str().to_string());
         Ok(CommonProps { id, ppi })
@@ -762,14 +762,14 @@ impl CommonProps {
 
 /// The two property declarations every class here starts its list with.
 #[doc(hidden)]
-pub const COMMON_PROPERTIES: [crate::core::device::PropertySpec; 2] = [
-    crate::core::device::PropertySpec {
+pub const COMMON_PROPERTIES: [rsemu_core::device::PropertySpec; 2] = [
+    rsemu_core::device::PropertySpec {
         name: "id",
         kind: ValueKind::Uint,
         required: false,
         summary: "the instance ID: the block is at 0x40000000 + id * 0x1000 and its events are routed by that address",
     },
-    crate::core::device::PropertySpec {
+    rsemu_core::device::PropertySpec {
         name: "ppi",
         kind: ValueKind::Link,
         required: false,
@@ -1055,7 +1055,7 @@ pub fn schema(class: &str) -> ClassSchema {
 /// As `make`, or for a property nobody read.
 pub fn build<P: Peripheral>(
     props: &Props,
-    make: impl FnOnce(&mut crate::core::props::Reader<'_>, &Props) -> Result<P>,
+    make: impl FnOnce(&mut rsemu_core::props::Reader<'_>, &Props) -> Result<P>,
 ) -> Result<Block<P>> {
     let mut r = props.reader();
     let common = CommonProps::read(&mut r)?;
@@ -1077,7 +1077,7 @@ pub fn boxed<P: Peripheral>(block: Result<Block<P>>) -> Result<Box<dyn Device>> 
 /// what every class's snapshot test does.
 #[cfg(test)]
 pub(crate) fn round_trip<P: Peripheral>(saved: &Block<P>, restored: &Block<P>) {
-    use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+    use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
     let class = saved.class();
     let image = |dev: &Block<P>| {
@@ -1123,7 +1123,7 @@ pub(crate) fn run_for<P: Peripheral>(block: &Block<P>, ticks: u64) {
 #[cfg(test)]
 pub(crate) fn io_of(region: &RegionRef) -> Arc<dyn MemOps> {
     match region.kind() {
-        crate::core::space::RegionKind::Io(ops) => Arc::clone(ops),
+        rsemu_core::space::RegionKind::Io(ops) => Arc::clone(ops),
         other => panic!("not an I/O region: {other:?}"),
     }
 }

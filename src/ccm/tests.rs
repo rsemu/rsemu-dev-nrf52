@@ -1,6 +1,6 @@
     use super::*;
-    use crate::core::space::{AddressSpace, MemAttrs, RequesterId};
-    use crate::dev::nrf52::ecb::tests::ram_space;
+    use rsemu_core::space::{AddressSpace, MemAttrs, RequesterId};
+    use crate::ecb::tests::ram_space;
     use alloc::sync::Arc;
 
     // Bluetooth Core Specification v5.4, Vol 6 Part C, §1 "Encryption sample

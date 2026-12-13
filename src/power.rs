@@ -48,14 +48,14 @@ use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::device::{DeviceClass, MachineReset, RealizeCtx, ResetKind};
-use crate::core::error::Result;
-use crate::core::props::Props;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::Level;
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
-use crate::machine::validate::{ClassSchema, PortDir};
+use rsemu_core::device::{DeviceClass, MachineReset, RealizeCtx, ResetKind};
+use rsemu_core::error::Result;
+use rsemu_core::props::Props;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::Level;
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
+use rsemu_core::machine::validate::{ClassSchema, PortDir};
 
 const CLASS_NAME: &str = "nrf.power";
 const STATE_VERSION: u32 = 2;
@@ -337,7 +337,7 @@ fn build(props: &Props) -> Result<Block<Power>> {
 /// # Errors
 ///
 /// If the name is taken.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -346,7 +346,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(build(props)?)))
 }
 
@@ -363,7 +363,7 @@ pub fn schemas() -> Vec<ClassSchema> {
 }
 
 // v1 had no nRESET pad. Restore with the pad released.
-pub(crate) fn migrations(migrations: &mut crate::core::state::Migrations) -> Result<()> {
+pub(crate) fn migrations(migrations: &mut rsemu_core::state::Migrations) -> Result<()> {
     migrations.register(CLASS_NAME, 1, |r, out| {
         out.extend_from_slice(r.take(r.remaining())?);
         out.write_bool(false)

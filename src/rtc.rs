@@ -41,13 +41,13 @@ use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::device::{DeviceClass, PropertySpec, ResetKind};
-use crate::core::error::Result;
-use crate::core::props::{Props, ValueKind};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral, event_bit};
-use crate::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::device::{DeviceClass, PropertySpec, ResetKind};
+use rsemu_core::error::Result;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral, event_bit};
+use rsemu_core::machine::validate::{ClassSchema, PropSchema};
 
 const CLASS_NAME: &str = "nrf.rtc";
 const STATE_VERSION: u32 = 1;
@@ -316,7 +316,7 @@ fn build(props: &Props) -> Result<Block<Rtc>> {
 /// # Errors
 ///
 /// If the name is taken.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -325,7 +325,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(build(props)?)))
 }
 

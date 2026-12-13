@@ -122,7 +122,7 @@
 //! # The air
 //!
 //! [`air`] has the door: what an [`Air`] receives, what it hands out, how an
-//! injected packet is timed, and why that goes through `core::record`.
+//! injected packet is timed, and why that goes through `rsemu_core::record`.
 //!
 //! Sources: Nordic nRF52840 Product Specification v1.1 §6.20 (quoted above;
 //! the nRF52832's RADIO is the same block without the long-range and
@@ -135,14 +135,14 @@ use alloc::collections::VecDeque;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::device::{DeviceClass, PropertySpec, ResetKind};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::nrf52::air::{self, Air, Incoming, Reception, Transmission};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral, Shared};
-use crate::machine::validate::PropSchema;
+use rsemu_core::device::{DeviceClass, PropertySpec, ResetKind};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use crate::air::{self, Air, Incoming, Reception, Transmission};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral, Shared};
+use rsemu_core::machine::validate::PropSchema;
 
 const CLASS_NAME: &str = "nrf.radio";
 const STATE_VERSION: u32 = 1;

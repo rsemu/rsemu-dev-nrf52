@@ -1,5 +1,5 @@
     use super::*;
-    use crate::dev::nrf52::periph::region_peek;
+    use crate::periph::region_peek;
 
     #[test]
     fn the_page_says_what_part_this_is_and_the_seed_makes_the_chip() {

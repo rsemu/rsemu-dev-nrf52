@@ -24,7 +24,7 @@
 //!
 //! The PPI publishes a [`Fabric`] as [`ExportId::NRF_EVENTS`]; every
 //! peripheral whose machine-file object says `ppi = ppi` holds it and hands it
-//! the absolute address of each event it raises (`dev::nrf52::periph`). The
+//! the absolute address of each event it raises (`crate::periph`). The
 //! fabric matches the address against every enabled channel's `EEP` and, as a
 //! bus master on the object's `space`, writes 1 to each matching `TEP` and
 //! `FORK.TEP` — exactly the store a CPU would make, so a task reached through
@@ -47,15 +47,15 @@ use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 use ::core::fmt;
 
-use crate::core::device::{Device, DeviceClass, Export, ExportId, RealizeCtx, ResetKind};
-use crate::core::error::Result;
-use crate::core::props::Props;
-use crate::core::space::{AddressSpace, MemAttrs, MemOps, MemResult, Region, RegionRef, RequesterId};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::Width;
-use crate::machine::realize::{BindCtx, Instance};
-use crate::machine::validate::ClassSchema;
+use rsemu_core::device::{Device, DeviceClass, Export, ExportId, RealizeCtx, ResetKind};
+use rsemu_core::error::Result;
+use rsemu_core::props::Props;
+use rsemu_core::space::{AddressSpace, MemAttrs, MemOps, MemResult, Region, RegionRef, RequesterId};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::Width;
+use rsemu_core::machine::realize::{BindCtx, Instance};
+use rsemu_core::machine::validate::ClassSchema;
 
 const CLASS_NAME: &str = "nrf.ppi";
 const STATE_VERSION: u32 = 1;
@@ -405,7 +405,7 @@ pub static CLASS: DeviceClass = DeviceClass {
 /// # Errors
 ///
 /// If the name is taken.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -414,7 +414,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Ppi::new(props)?)))
 }
 

@@ -1,6 +1,6 @@
     use super::*;
-    use crate::core::device::Device;
-    use crate::dev::nrf52::periph::run_for;
+    use rsemu_core::device::Device;
+    use crate::periph::run_for;
 
     fn timer() -> Block<Timer> {
         build(&Props::new()).unwrap()

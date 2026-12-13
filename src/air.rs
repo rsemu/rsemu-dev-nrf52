@@ -4,7 +4,7 @@
 //! # What crosses here
 //!
 //! ```text
-//!   embedder                 seam (core::record)                 RADIO
+//!   embedder                 seam (rsemu_core::record)                 RADIO
 //!   ────────                 ───────────────────                 ─────
 //!   Injection::encode ─► Recorder::post
 //!                              │  (a round boundary at t)
@@ -18,7 +18,7 @@
 //! **Packets in, packets out, and only the packets in are recorded.** A
 //! peer's packet — a scan request, a `CONNECT_IND`, a central's data PDU — is
 //! input the simulation did not choose, at a moment it did not choose, so it
-//! is an [`InputEvent`](crate::core::record::InputEvent) like a keystroke
+//! is an [`InputEvent`](rsemu_core::record::InputEvent) like a keystroke
 //! (`CLAUDE.md`: "any non-deterministic input crossing into the machine goes
 //! through the record/replay seam"). What the radio transmits is derived from
 //! machine state, so it is machine output, handed to whoever plays the peer
@@ -76,7 +76,7 @@
 //! # Without a recorder
 //!
 //! The door is opened by every radio, but packets reach the machine only by
-//! [`Recorder::post`](crate::core::record::Recorder::post) on [`channel`]: an
+//! [`Recorder::post`](rsemu_core::record::Recorder::post) on [`channel`]: an
 //! embedder that wants to transmit to the radio runs the machine with a
 //! recorder (`Recorder::recording()` costs a log), registering [`sink`], or
 //! lets the seal wire it. There is no second, unrecorded path.
@@ -87,14 +87,14 @@ use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
-use crate::core::error::Result;
-use crate::core::hosts::{HostKind, HostObjects};
-use crate::core::props::Props;
-use crate::core::record::{Channel, FnSink, InputSink};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::nrf52::periph::Shared;
-use crate::dev::nrf52::radio::Radio;
+use crate::periph::Shared;
+use crate::radio::Radio;
+use rsemu_core::error::Result;
+use rsemu_core::hosts::{HostKind, HostObjects};
+use rsemu_core::props::Props;
+use rsemu_core::record::{Channel, FnSink, InputSink};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// The air a radio is on when its machine file does not say.
 pub const DEFAULT_AIR: &str = "radio";
@@ -118,7 +118,7 @@ pub const FLAG_CRC: u8 = 4;
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if another kind of host object holds the name, or
+/// [`rsemu_core::Error::Config`] if another kind of host object holds the name, or
 /// the table is sealed onto a recorder with no channel for it.
 pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Air>> {
     hosts.open(KIND, name, Air::new)

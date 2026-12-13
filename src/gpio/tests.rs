@@ -1,5 +1,5 @@
     use super::*;
-    use crate::core::device::Device;
+    use rsemu_core::device::Device;
 
     fn gpio() -> Block<Gpio> {
         build(&Props::new().with("p1-pins", 16u64)).unwrap()

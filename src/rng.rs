@@ -14,7 +14,7 @@
 //! # Where the numbers come from
 //!
 //! Not from the host: a machine run twice must hash the same (`ROADMAP.md`
-//! §0). The bytes are [`core::rand::Stream`](crate::core::rand::Stream),
+//! §0). The bytes are [`rsemu_core::rand::Stream`],
 //! started from [`derive_seed`] of the board's `seed` and this object's path,
 //! as `st.rng` does it — so two RNGs on one board differ, and a run with the
 //! same seed sees the same bytes. A reset rewinds the stream.
@@ -43,15 +43,15 @@
 
 use alloc::sync::Arc;
 
-use crate::core::device::{DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::entropy::EntropyMeter;
-use crate::core::error::Result;
-use crate::core::props::{Props, ValueKind};
-use crate::core::rand::{Stream, derive_seed};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
-use crate::machine::validate::PropSchema;
+use rsemu_core::device::{DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::entropy::EntropyMeter;
+use rsemu_core::error::Result;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::rand::{Stream, derive_seed};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
+use rsemu_core::machine::validate::PropSchema;
 
 const CLASS_NAME: &str = "nrf.rng";
 const STATE_VERSION: u32 = 1;

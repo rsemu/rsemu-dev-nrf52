@@ -64,35 +64,10 @@ extern crate alloc;
 /// Package version of this crate, for recording the build alongside a snapshot.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-// Path-preserving imports (rsemu docs/split/design.md §1.1). The code here
-// moved out of the rsemu monolith and still names `crate::core::…`,
-// `crate::dev::…` and so on; these resolve those paths to the crates that
-// hold them now. Transitional: the paths can be rewritten to the direct form
-// at leisure.
-#[allow(unused_imports)]
-use rsemu_bus as bus;
-#[allow(unused_imports)]
-use rsemu_core as core;
-#[allow(unused_imports)]
-use rsemu_core::host;
-#[allow(unused_imports)]
-use rsemu_core::machine;
-#[allow(unused_imports)]
-pub(crate) mod cpu {
-    #[cfg(feature = "rsemu-cpu-arm")]
-    pub(crate) use rsemu_cpu_arm as arm;
-}
-#[allow(unused_imports)]
-pub(crate) mod dev {
-    pub(crate) use crate as nrf52;
-    pub(crate) use rsemu_core::dev::*;
-    pub(crate) use rsemu_core::dt::fdt;
-}
-
 use alloc::vec::Vec;
 
-use crate::core::error::Result;
-use crate::machine::validate::ClassSchema;
+use rsemu_core::error::Result;
+use rsemu_core::machine::validate::ClassSchema;
 
 /// The `register`/`bind`/`schemas` trio for a class whose block is built by
 /// `$build(props)` and described by `$schema`.
@@ -103,7 +78,7 @@ macro_rules! glue {
         /// # Errors
         ///
         /// If the name is taken.
-        pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Result<()> {
+        pub fn register(registry: &mut rsemu_core::Registry) -> rsemu_core::error::Result<()> {
             registry.add(&CLASS)
         }
 
@@ -112,7 +87,7 @@ macro_rules! glue {
         /// # Errors
         ///
         /// If the class is already bound.
-        pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::error::Result<()> {
+        pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> rsemu_core::error::Result<()> {
             bindings.bind(CLASS.name, |props| {
                 Ok(alloc::sync::Arc::new($build(props)?))
             })
@@ -120,7 +95,7 @@ macro_rules! glue {
 
         /// What the validator should know about the class.
         #[must_use]
-        pub fn schemas() -> alloc::vec::Vec<crate::machine::validate::ClassSchema> {
+        pub fn schemas() -> alloc::vec::Vec<rsemu_core::machine::validate::ClassSchema> {
             alloc::vec![$schema]
         }
     };
@@ -140,7 +115,7 @@ macro_rules! classes {
         /// # Errors
         ///
         /// If something already claimed one of the names.
-        pub fn register_classes(registry: &mut crate::core::Registry) -> Result<()> {
+        pub fn register_classes(registry: &mut rsemu_core::Registry) -> Result<()> {
             $($module::register(registry)?;)*
             Ok(())
         }
@@ -150,7 +125,7 @@ macro_rules! classes {
         /// # Errors
         ///
         /// If one of the classes is already bound.
-        pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+        pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
             $($module::bind(bindings)?;)*
             Ok(())
         }
@@ -187,14 +162,14 @@ classes! {
 pub mod machines;
 
 /// Register the nRF52 family with a
-/// [`Catalog`](crate::machine::Catalog), under the family key `dev-nrf52`: its
+/// [`Catalog`](rsemu_core::machine::Catalog), under the family key `dev-nrf52`: its
 /// classes, bindings, schemas and snapshot migrations (`docs/split/design.md`
 /// §2.1). A second call is a no-op.
 ///
 /// # Errors
 ///
 /// If another family already claimed one of the classes or migration steps.
-pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
+pub fn register(c: &mut rsemu_core::machine::Catalog) -> rsemu_core::Result<()> {
     c.versioned_family("dev-nrf52", crate::VERSION, |c| {
         c.add_classes(register_classes, bind, schemas())?;
         power::migrations(c.migrations_mut())?;

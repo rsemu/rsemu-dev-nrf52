@@ -16,13 +16,13 @@
 //! `nrf52840.svd` (nrfx v4.7.1, BSD-3-Clause, © Nordic Semiconductor ASA). No
 //! emulator source of any licence was consulted.
 
-use crate::core::device::{DeviceClass, PropertySpec, ResetKind};
-use crate::core::error::Result;
-use crate::core::props::{Props, ValueKind};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
-use crate::machine::validate::PropSchema;
+use rsemu_core::device::{DeviceClass, PropertySpec, ResetKind};
+use rsemu_core::error::Result;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
+use rsemu_core::machine::validate::PropSchema;
 
 const CLASS_NAME: &str = "nrf.temp";
 const STATE_VERSION: u32 = 1;

@@ -3,11 +3,11 @@
 //! PS's figures in each test, not read back from the model.
 
 use super::*;
-use crate::core::device::Device;
-use crate::core::space::{AddressSpace, MemAttrs, RequesterId};
-use crate::dev::nrf52::air::Injection;
-use crate::dev::nrf52::ecb::tests::ram_space;
-use crate::dev::nrf52::periph::{SHORTS, run_for};
+use rsemu_core::device::Device;
+use rsemu_core::space::{AddressSpace, MemAttrs, RequesterId};
+use crate::air::Injection;
+use crate::ecb::tests::ram_space;
+use crate::periph::{SHORTS, run_for};
 
 const TXBUF: u32 = 0x2000_0100;
 const RXBUF: u32 = 0x2000_0200;
@@ -176,8 +176,8 @@ fn a_turnaround_listens_tifs_after_the_last_bit_and_hears_the_peer() {
     assert!(heard[0].crc_ok);
 }
 
-fn sink(r: &Block<Radio>) -> Arc<dyn crate::core::record::InputSink> {
-    crate::dev::nrf52::air::sink(r.peripheral().air())
+fn sink(r: &Block<Radio>) -> Arc<dyn rsemu_core::record::InputSink> {
+    crate::air::sink(r.peripheral().air())
 }
 
 /// RXEN with READY_START: listening from 140 µs.

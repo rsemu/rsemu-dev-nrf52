@@ -1,5 +1,5 @@
     use super::*;
-    use crate::core::device::Device;
+    use rsemu_core::device::Device;
 
     fn power() -> Block<Power> {
         build(&Props::new()).unwrap()

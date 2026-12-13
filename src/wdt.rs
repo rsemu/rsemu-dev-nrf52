@@ -33,14 +33,14 @@
 //! `nrf52840.svd` (nrfx v4.7.1, BSD-3-Clause, © Nordic Semiconductor ASA). No
 //! emulator source of any licence was consulted.
 
-use crate::core::device::{DeviceClass, ResetKind};
-use crate::core::error::Result;
-use crate::core::props::Props;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::Level;
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
-use crate::machine::validate::PortDir;
+use rsemu_core::device::{DeviceClass, ResetKind};
+use rsemu_core::error::Result;
+use rsemu_core::props::Props;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::Level;
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
+use rsemu_core::machine::validate::PortDir;
 
 const CLASS_NAME: &str = "nrf.wdt";
 const STATE_VERSION: u32 = 1;

@@ -1,8 +1,8 @@
     use alloc::sync::Arc;
 
     use super::*;
-    use crate::core::device::Device;
-    use crate::dev::nrf52::periph::run_for;
+    use rsemu_core::device::Device;
+    use crate::periph::run_for;
 
     fn wdt() -> Block<Wdt> {
         build(&Props::new()).unwrap()
@@ -33,8 +33,8 @@
 
     #[test]
     fn the_reset_line_rises_at_the_timeout_and_falls_with_the_reset() {
-        use crate::core::device::ResetKind;
-        use crate::core::wire::{Wire, WireIdAllocator, WireSource};
+        use rsemu_core::device::ResetKind;
+        use rsemu_core::wire::{Wire, WireIdAllocator, WireSource};
 
         let w = wdt();
         let ids = WireIdAllocator::new();

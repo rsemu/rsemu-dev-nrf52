@@ -1,6 +1,6 @@
     use super::*;
-    use crate::core::device::Device;
-    use crate::dev::nrf52::periph::run_for;
+    use rsemu_core::device::Device;
+    use crate::periph::run_for;
 
     fn rng(seed: u64) -> Block<Rng> {
         build(&Props::new().with("seed", seed)).unwrap()
@@ -55,7 +55,7 @@
         // A debugger looks at the new byte as often as it likes.
         let v = r.debug_peek(VALUE);
         assert_eq!(r.debug_peek(VALUE), v);
-        assert_eq!(meter.read(), crate::core::EntropyReading::default());
+        assert_eq!(meter.read(), rsemu_core::EntropyReading::default());
         // `CONFIG` and the event are not the generator.
         let _ = r.peek(CONFIG);
         let _ = r.peek(VALRDY);

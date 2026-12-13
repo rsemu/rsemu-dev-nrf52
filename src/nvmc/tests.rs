@@ -1,5 +1,5 @@
     use super::*;
-    use crate::core::device::Device;
+    use rsemu_core::device::Device;
 
     fn nvmc() -> Block<Nvmc> {
         build(&Props::new().with("size", 0x4000u64)).unwrap()

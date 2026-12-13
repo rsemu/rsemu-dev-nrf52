@@ -12,11 +12,11 @@
 //! BSD-3-Clause, © Nordic Semiconductor ASA). No emulator source of any
 //! licence was consulted.
 
-use crate::core::device::{DeviceClass, ResetKind};
-use crate::core::error::Result;
-use crate::core::props::Props;
-use crate::core::state::{ChunkReader, ChunkWriter};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, EVENTS, Peripheral};
+use rsemu_core::device::{DeviceClass, ResetKind};
+use rsemu_core::error::Result;
+use rsemu_core::props::Props;
+use rsemu_core::state::{ChunkReader, ChunkWriter};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, EVENTS, Peripheral};
 
 const CLASS_NAME: &str = "nrf.egu";
 const STATE_VERSION: u32 = 1;

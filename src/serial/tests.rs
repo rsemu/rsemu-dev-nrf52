@@ -1,12 +1,12 @@
     use alloc::vec;
 
     use super::*;
-    use crate::bus::spi::buses as spi_buses;
-    use crate::core::hosts::HostObjects;
-    use crate::core::space::{AddressSpace, MemAttrs, RequesterId};
-    use crate::dev::nrf52::ecb::tests::ram_space;
-    use crate::dev::nrf52::periph::run_for;
-    use crate::host::chardev::CharPort;
+    use rsemu_bus::spi::buses as spi_buses;
+    use rsemu_core::hosts::HostObjects;
+    use rsemu_core::space::{AddressSpace, MemAttrs, RequesterId};
+    use crate::ecb::tests::ram_space;
+    use crate::periph::run_for;
+    use rsemu_core::host::chardev::CharPort;
 
     const BUF: u32 = 0x2000_0100;
 
@@ -175,7 +175,7 @@
     #[derive(Debug)]
     struct Regfile(Mutex<(u8, bool, [u8; 4])>);
 
-    impl crate::bus::i2c::I2cSlave for Regfile {
+    impl rsemu_bus::i2c::I2cSlave for Regfile {
         fn address(&self, address: Address, _dir: Direction) -> Ack {
             if address == Address::Seven(0x50) { Ack::Ack } else { Ack::Nack }
         }
@@ -209,7 +209,7 @@
         let slave = Arc::new(Regfile(Mutex::new((0, false, [9, 8, 7, 6]))));
         i2c::buses::open(&hosts, "bus")
             .unwrap()
-            .attach(Arc::clone(&slave) as Arc<dyn crate::bus::i2c::I2cSlave>)
+            .attach(Arc::clone(&slave) as Arc<dyn rsemu_bus::i2c::I2cSlave>)
             .unwrap();
         t.poke(ENABLE, TWIM);
         t.poke(ADDRESS, 0x50);

@@ -90,17 +90,17 @@ use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
-use crate::bus::i2c::{self, Ack, Address, Direction, I2cBus};
-use crate::bus::spi::{self, ChipSelect, Format, SpiBus, SpiSlave};
-use crate::bus::uart::{self, LinkEnd, Side};
-use crate::core::device::{DeviceClass, PropertySpec, ResetKind};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral, Shared};
-use crate::host::chardev::{CharDevice, ports};
-use crate::machine::validate::PropSchema;
+use rsemu_bus::i2c::{self, Ack, Address, Direction, I2cBus};
+use rsemu_bus::spi::{self, ChipSelect, Format, SpiBus, SpiSlave};
+use rsemu_bus::uart::{self, LinkEnd, Side};
+use rsemu_core::device::{DeviceClass, PropertySpec, ResetKind};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral, Shared};
+use rsemu_core::host::chardev::{CharDevice, ports};
+use rsemu_core::machine::validate::PropSchema;
 
 const CLASS_NAME: &str = "nrf.serial";
 const STATE_VERSION: u32 = 2;
@@ -1164,7 +1164,7 @@ glue!(
 );
 
 // v1 had neither a UART link queue nor a SPIM transfer in progress.
-pub(crate) fn migrations(migrations: &mut crate::core::state::Migrations) -> Result<()> {
+pub(crate) fn migrations(migrations: &mut rsemu_core::state::Migrations) -> Result<()> {
     migrations.register(CLASS_NAME, 1, |r, out| {
         out.extend_from_slice(r.take(r.remaining())?);
         out.write_bytes(&[])?;

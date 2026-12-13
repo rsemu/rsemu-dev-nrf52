@@ -53,8 +53,9 @@ mod common;
 
 use std::sync::Arc;
 
-use crate::common::machine::{Machine, catalog};
+use crate::common::catalog;
 use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::Machine;
 use rsemu_core::record::{InputLog, Recorder};
 use rsemu_core::space::MemAttrs;
 use rsemu_core::value::Width;
@@ -226,7 +227,7 @@ fn boot(board: &str, program: &[u8], recorder: &Arc<Recorder>) -> (Machine, Arc<
     options.realize.recorder = Some(Arc::clone(recorder));
     options.realize.scheduler.quantum = us(QUANTUM_US);
     let registry = catalog::registry().expect("a registry");
-    let machine = crate::common::machine::build(entry.name, entry.source, &registry, &options)
+    let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .unwrap_or_else(|e| panic!("{board} does not realize: {e}"));
     let air = air::open(&options.realize.hosts, air::DEFAULT_AIR).expect("the radio opened it");
     assert!(air.is_bound(), "{board}: the radio is on its air");

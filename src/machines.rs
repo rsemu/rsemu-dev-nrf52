@@ -5,7 +5,7 @@
 
 // Every board is optional; a build with none still compiles this module.
 #[allow(unused_imports)]
-use crate::machine::{BuiltinImage, Catalog, CatalogEntry};
+use rsemu_core::machine::{BuiltinImage, Catalog, CatalogEntry};
 
 /// A Nordic nRF52832-QFAA, as on the nRF52 DK: a Cortex-M4F at 64 MHz that
 /// boots straight from flash at zero, with UARTE0 as the console. The
@@ -40,10 +40,10 @@ pub static NRF52840: CatalogEntry = CatalogEntry {
 /// If a board or template of the same name and different text is already in
 /// the catalog, or registering a family fails.
 #[allow(unused_variables)]
-pub(crate) fn register(c: &mut Catalog) -> crate::core::Result<()> {
+pub(crate) fn register(c: &mut Catalog) -> rsemu_core::Result<()> {
     #[cfg(feature = "machine-nrf52832")]
     {
-        crate::cpu::arm::register(c)?;
+        rsemu_cpu_arm::register(c)?;
         c.add_machine(&NRF52832)?;
         c.add_template(
             "nrf52832-chip",
@@ -52,7 +52,7 @@ pub(crate) fn register(c: &mut Catalog) -> crate::core::Result<()> {
     }
     #[cfg(feature = "machine-nrf52840")]
     {
-        crate::cpu::arm::register(c)?;
+        rsemu_cpu_arm::register(c)?;
         c.add_machine(&NRF52840)?;
     }
     Ok(())

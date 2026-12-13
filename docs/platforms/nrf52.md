@@ -137,7 +137,7 @@ with its next compare, character or timeout as its next event; nothing polls.
 
 `nrf.radio` opens a host object of kind `nrf-radio` under the name its `air`
 property gives (`"radio"` on both boards). The embedder opens the same name
-(`rsemu::dev::nrf52::air::open`) and:
+(`rsemu_dev_nrf52::air::open`) and:
 
 * collects each transmitted packet — carrier, access address, PDU bytes, CRC,
   first and last bit in 16 MHz ticks — with `Air::poll`/`Air::drain`, and

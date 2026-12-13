@@ -6,10 +6,11 @@ mod common;
 
 use std::sync::Arc;
 
-use crate::common::machine::{Machine, build, catalog};
+use crate::common::catalog;
 use rsemu_bus::uart::{LinkEnd, Side, links};
 use rsemu_core::clock::GlobalTime;
 use rsemu_core::host::chardev::CharDevice;
+use rsemu_core::machine::{Machine, build};
 use rsemu_core::space::MemAttrs;
 use rsemu_core::value::Width;
 

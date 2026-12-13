@@ -18,12 +18,12 @@
 
 use purecrypto::cipher::{Aes128, BlockCipher};
 
-use crate::core::device::{DeviceClass, ResetKind};
-use crate::core::error::Result;
-use crate::core::props::Props;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
+use rsemu_core::device::{DeviceClass, ResetKind};
+use rsemu_core::error::Result;
+use rsemu_core::props::Props;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
 
 const CLASS_NAME: &str = "nrf.ecb";
 const STATE_VERSION: u32 = 1;
@@ -120,7 +120,7 @@ pub(crate) mod tests {
     use alloc::sync::Arc;
 
     use super::*;
-    use crate::core::space::{AddressSpace, MemAttrs, RamStore, Region, RequesterId};
+    use rsemu_core::space::{AddressSpace, MemAttrs, RamStore, Region, RequesterId};
 
     /// A space with 64 KiB of RAM at the Data RAM's address.
     pub(crate) fn ram_space() -> Arc<AddressSpace> {

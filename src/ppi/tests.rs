@@ -28,7 +28,7 @@
 
     #[test]
     fn a_snapshot_round_trips() {
-        use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+        use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
         let a = ppi();
         a.fabric.write(CHENSET, 0x8000_0003, false);
         a.fabric.write(CH + 8, 0x4000_b140, false);

@@ -45,16 +45,16 @@ use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec;
 
-use crate::core::device::{DeviceClass, PropertySpec, ResetKind};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{
+use rsemu_core::device::{DeviceClass, PropertySpec, ResetKind};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{
     Mapping, MemAttrs, MemOps, MemResult, Perms, RamStore, Region, RegionRef,
 };
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{AtomicU32, LockRank, Mutex, Ordering};
-use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
-use crate::machine::validate::PropSchema;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{AtomicU32, LockRank, Mutex, Ordering};
+use crate::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral};
+use rsemu_core::machine::validate::PropSchema;
 
 const CLASS_NAME: &str = "nrf.nvmc";
 const STATE_VERSION: u32 = 1;
@@ -367,8 +367,8 @@ fn build(props: &Props) -> Result<Block<Nvmc>> {
                 message: format!("a {size}-byte array is not whole {page}-byte pages"),
             });
         }
-        let image = r.optional_media("image")?.map(crate::core::props::Media::to_bytes);
-        let uicr = r.optional_media("uicr-image")?.map(crate::core::props::Media::to_bytes);
+        let image = r.optional_media("image")?.map(rsemu_core::props::Media::to_bytes);
+        let uicr = r.optional_media("uicr-image")?.map(rsemu_core::props::Media::to_bytes);
         Nvmc::new(size, page, image.as_deref(), uicr.as_deref())
     })
 }
