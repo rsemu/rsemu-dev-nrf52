@@ -195,7 +195,7 @@ pub mod machines;
 ///
 /// If another family already claimed one of the classes or migration steps.
 pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
-    c.family("dev-nrf52", |c| {
+    c.versioned_family("dev-nrf52", crate::VERSION, |c| {
         c.add_classes(register_classes, bind, schemas())?;
         power::migrations(c.migrations_mut())?;
         serial::migrations(c.migrations_mut())?;
