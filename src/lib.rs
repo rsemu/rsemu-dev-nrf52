@@ -1,4 +1,5 @@
 //! Nordic Semiconductor nRF52 peripherals (nRF52832, nRF52840).
+#![cfg(feature = "dev-nrf52")]
 //!
 //! The blocks an nRF52 is built from, as separate device classes a `.machine`
 //! file places at the addresses the Product Specification gives them. Every
@@ -55,7 +56,6 @@
 //! `bus-uart` for the serial instances and `purecrypto` for the AES behind
 //! ECB, CCM and AAR.
 
-#![cfg(feature = "dev-nrf52")]
 #![cfg_attr(not(feature = "std"), no_std)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 

@@ -34,8 +34,8 @@ exclude = [
 ]
 
 [dependencies]
-rsemu-core = { version = "0.2.3", default-features = false }
-rsemu-bus = { version = "0.2", default-features = false }
+rsemu-core = { version = "0.2.3", default-features = false, optional = true }
+rsemu-bus = { version = "0.2", default-features = false, optional = true }
 rsemu-cpu-arm = { version = "0.4", default-features = false, optional = true }
 purecrypto = { version = "0.10", default-features = false, features = ["hash", "ec", "cipher"], optional = true }
 
@@ -63,7 +63,7 @@ default = ["std", "dev-nrf52"]
 # `bus-spi`, `bus-i2c` and `bus-uart` for the serial instances, and `purecrypto`
 # (permitted) for the AES behind ECB, CCM and AAR. `no_std + alloc`, no
 # `unsafe`.
-dev-nrf52 = ["rsemu-bus/bus-spi", "rsemu-bus/bus-i2c", "rsemu-bus/bus-uart", "dep:purecrypto"]
+dev-nrf52 = ["dep:rsemu-core", "dep:rsemu-bus", "rsemu-bus/bus-spi", "rsemu-bus/bus-i2c", "rsemu-bus/bus-uart", "dep:purecrypto"]
 
 # The nRF52832 board (machines/nrf52832.machine plus the classes it names): a
 # Nordic nRF52832-QFAA as on the nRF52 DK -- a Cortex-M4F at 64 MHz, 512 KiB
@@ -81,7 +81,7 @@ machine-nrf52840 = ["machine-nrf52832", "dev-nrf52", "rsemu-bus/bus-i2c", "rsemu
 
 # Pulls in `std`. Without it the crate is `no_std + alloc`, which CI builds on
 # every commit — the emulation core must never depend on `std` (ROADMAP.md §0).
-std = ["rsemu-bus/std", "rsemu-core/std", "rsemu-cpu-arm?/std"]
+std = ["rsemu-bus?/std", "rsemu-core?/std", "rsemu-cpu-arm?/std"]
 
 # The optional dependency on `rsemu-cpu-arm`, turned on by the features that need it.
 rsemu-cpu-arm = ["dep:rsemu-cpu-arm"]
