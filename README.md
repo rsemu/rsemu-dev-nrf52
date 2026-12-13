@@ -36,6 +36,30 @@ crate turns that crate on with it. `std` is a default feature;
 
 Depends on: `rsemu-core`, `rsemu-bus`, `rsemu-cpu-arm`.
 
+## Using an nRF52832 as a second chip
+
+The `machine-nrf52832` feature also registers the `nrf52832-chip.machine`
+template. A board can wire a main MCU to its reset pad and GPIO pins.
+
+```text
+include "nrf52832-chip.machine"
+
+machine "board" {
+  # Declare the main chip here.
+  instance ble = nrf52832(firmware = "ble-fw", link = "ble-uart", spi0 = "ble-spi")
+  wire main.gpioe.p6 -> ble.power.nreset { pull = "up" }
+  wire main.gpioe.p7 -> ble.gpio.in0_4
+  wire ble.gpio.p0_5 -> main.gpioe.in8
+}
+```
+
+Provide a flash image in the `ble-fw` media slot. Driving nRESET low resets
+the nRF52832 peripherals and holds its CPU until release. Configure the main
+UART with `link = "ble-uart", side = "a"` to meet UARTE0 on side `"b"`.
+UARTE models hardware flow control as back pressure on the link queue.
+SPIM0 drives chip select 0 on the named SPI bus and exchanges one byte per
+eight clock periods so a slave can service DMA between bytes.
+
 ## Developing
 
 The rsemu crates are developed side by side, without a Cargo workspace. Clone

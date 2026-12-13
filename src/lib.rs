@@ -51,9 +51,9 @@
 //!
 //! No emulator source of any licence was consulted (`ROADMAP.md` §1).
 //!
-//! `no_std + alloc`, no `unsafe`. The feature brings `bus-spi` and `bus-i2c`
-//! for the serial instances and `purecrypto` for the AES behind ECB, CCM and
-//! AAR.
+//! `no_std + alloc`, no `unsafe`. The feature brings `bus-spi`, `bus-i2c` and
+//! `bus-uart` for the serial instances and `purecrypto` for the AES behind
+//! ECB, CCM and AAR.
 
 #![cfg(feature = "dev-nrf52")]
 #![cfg_attr(not(feature = "std"), no_std)]
@@ -194,6 +194,8 @@ pub mod machines;
 pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
     c.family("dev-nrf52", |c| {
         c.add_classes(register_classes, bind, schemas())?;
+        power::migrations(c.migrations_mut())?;
+        serial::migrations(c.migrations_mut())?;
         machines::register(c)?;
         Ok(())
     })

@@ -22,7 +22,8 @@
 //!
 //! # UARTE and UART
 //!
-//! On the character port named by `port`. One tick of the object's domain is
+//! Use `port` for a host console or `link` and `side` ("a" or "b") for an
+//! on-board serial peer. One tick of the object's domain is
 //! one 16 MHz cycle, and a character takes `bits * 2^32 / BAUDRATE` of them
 //! — the PS's `BAUDRATE` is the bit rate as a fraction of 16 MHz in 32-bit
 //! fixed point, with 1 start bit, 8 data bits, the parity bit `CONFIG.PARITY`
@@ -46,14 +47,15 @@
 //!   `RXDRDY` each, and a read of `RXD` (`0x518`) takes the oldest — except a
 //!   debugger's, which takes nothing.
 //!
-//! Flow control, parity errors, breaks and framing errors do not happen: the
-//! port carries bytes.
+//! With `CONFIG.HWFC` a full link holds off the transmitter until a later
+//! character time. RTS and CTS pins, parity errors, breaks and framing errors
+//! are not modelled.
 //!
 //! # SPIM, SPIS and TWIM
 //!
-//! SPIM and TWIM run a whole transaction inside the task that starts it — the
-//! events are set when the write that started it returns, and EasyDMA moves the
-//! buffers at once. Their time on the wire is not modelled.
+//! SPIM and TWIM normally run a whole transaction inside the task that starts
+//! it. With `paced = true` the SPIM clocks one byte per eight periods of
+//! `FREQUENCY` instead. This lets a slave's DMA run between frames.
 //!
 //! * **SPIM** is the master of the SPI bus `spi`, on chip select `cs`, which
 //!   it asserts for the length of each `START`: a pin a GPIO drives as chip
@@ -90,6 +92,7 @@ use alloc::vec::Vec;
 
 use crate::bus::i2c::{self, Ack, Address, Direction, I2cBus};
 use crate::bus::spi::{self, ChipSelect, Format, SpiBus, SpiSlave};
+use crate::bus::uart::{self, LinkEnd, Side};
 use crate::core::device::{DeviceClass, PropertySpec, ResetKind};
 use crate::core::error::{Error, Result};
 use crate::core::props::{Props, ValueKind};
@@ -100,7 +103,7 @@ use crate::host::chardev::{CharDevice, ports};
 use crate::machine::validate::PropSchema;
 
 const CLASS_NAME: &str = "nrf.serial";
-const STATE_VERSION: u32 = 1;
+const STATE_VERSION: u32 = 2;
 
 // `ENABLE` values.
 const SPIS: u32 = 2;
@@ -209,6 +212,25 @@ fn reg_reset() -> [u32; WORDS] {
     w
 }
 
+/// An EasyDMA transfer. START latches the pointers and counts so the
+/// driver can program the next buffers while this pair is shifting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Spim {
+    tx_ptr: u32,
+    tx_max: u32,
+    rx_ptr: u32,
+    rx_max: u32,
+    tx: Vec<u8>,
+    frame: u32,
+    due: u64,
+}
+
+impl Spim {
+    fn frames(&self) -> u32 {
+        self.tx_max.max(self.rx_max)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct State {
     regs: [u32; WORDS],
@@ -227,6 +249,7 @@ struct State {
     rx_amount: u32,
     rx_due: u64,
     rx_fifo: VecDeque<u8>,
+    spim: Option<Spim>,
     // SPIS: a granted transaction under way, and its counts.
     spis_granted: bool,
     spis_rx: u32,
@@ -249,6 +272,7 @@ impl State {
             rx_amount: 0,
             rx_due: 0,
             rx_fifo: VecDeque::new(),
+            spim: None,
             spis_granted: false,
             spis_rx: 0,
             spis_tx: 0,
@@ -268,6 +292,12 @@ impl State {
         self.get(ENABLE) & 0xf
     }
 
+    /// SPIM.FREQUENCY occupies the UART's BAUDRATE slot, with the same
+    /// fraction-of-16-MHz encoding (0x80000000 for 8 MHz).
+    fn frame_ticks(&self) -> u64 {
+        (8u64 << 32).div_ceil(u64::from(self.get(BAUDRATE).max(1)))
+    }
+
     /// Ticks of 16 MHz one character takes.
     fn char_ticks(&self) -> u64 {
         let config = self.get(UART_CONFIG);
@@ -282,6 +312,9 @@ impl State {
 pub struct Serial {
     kind: Kind,
     port: Option<Arc<dyn CharDevice>>,
+    // The same port, when it is a board link, for saving its inbound bytes.
+    link: Option<Arc<LinkEnd>>,
+    paced: bool,
     spi: Option<(Arc<SpiBus>, ChipSelect)>,
     i2c: Option<Arc<I2cBus>>,
     spis: Option<Arc<SpisPort>>,
@@ -413,7 +446,11 @@ impl Serial {
         if let Some(port) = &self.port {
             // The port's lock is a leaf; taking it under this device's is
             // the order every UART model here uses.
-            port.write_byte(byte);
+            if !port.write_byte(byte) && self.link.is_some() && s.get(UART_CONFIG) & 1 != 0 {
+                s.tx.push_front(byte);
+                s.tx_due += s.char_ticks();
+                return;
+            }
         }
         s.tx_sent += 1;
         ctx.fire(TXDRDY);
@@ -432,44 +469,83 @@ impl Serial {
     // ----- SPIM -----
 
     fn spim_start(&self, ctx: &mut Ctx<'_>) {
-        let (tx_ptr, tx_max, rx_ptr, rx_max, orc, tx_list, rx_list) = {
+        let mut transfer = {
             let s = self.state.lock();
-            (
-                s.get(TXD_PTR),
-                s.get(TXD_MAXCNT) & 0xffff,
-                s.get(RXD_PTR),
-                s.get(RXD_MAXCNT) & 0xffff,
-                s.get(ORC) as u8,
-                s.get(TXD_LIST) & 3,
-                s.get(RXD_LIST) & 3,
-            )
+            if s.spim.is_some() {
+                return;
+            }
+            Spim {
+                tx_ptr: s.get(TXD_PTR),
+                tx_max: s.get(TXD_MAXCNT) & 0xffff,
+                rx_ptr: s.get(RXD_PTR),
+                rx_max: s.get(RXD_MAXCNT) & 0xffff,
+                tx: Vec::new(),
+                frame: 0,
+                due: s.tick + s.frame_ticks(),
+            }
         };
         ctx.fire(STARTED);
-        let tx = ctx.dma_read(tx_ptr, tx_max);
-        let n = tx_max.max(rx_max) as usize;
-        let mut rx = Vec::with_capacity(n);
+        transfer.tx = ctx.dma_read(transfer.tx_ptr, transfer.tx_max);
         if let Some((bus, cs)) = &self.spi {
             bus.select(Some(*cs));
-            for i in 0..n {
-                let out = tx.get(i).copied().unwrap_or(orc);
-                rx.push(bus.transfer(u32::from(out)) as u8);
-            }
-            bus.select(None);
-        } else {
-            rx.resize(n, 0xff);
         }
-        rx.truncate(rx_max as usize);
-        ctx.dma_write(rx_ptr, &rx);
-        {
+        if self.paced && transfer.frames() != 0 {
             let mut s = self.state.lock();
-            s.set(TXD_AMOUNT, tx.len() as u32);
-            s.set(RXD_AMOUNT, rx.len() as u32);
-            if tx_list == 1 {
-                s.set(TXD_PTR, tx_ptr.wrapping_add(tx_max));
+            s.set(TXD_AMOUNT, 0);
+            s.set(RXD_AMOUNT, 0);
+            s.spim = Some(transfer);
+            return;
+        }
+        let orc = self.state.lock().get(ORC) as u8;
+        let mut rx = Vec::with_capacity(transfer.rx_max as usize);
+        for i in 0..transfer.frames() {
+            let byte = self.spim_exchange(&transfer, i, orc);
+            if i < transfer.rx_max {
+                rx.push(byte);
             }
-            if rx_list == 1 {
-                s.set(RXD_PTR, rx_ptr.wrapping_add(rx_max));
-            }
+        }
+        ctx.dma_write(transfer.rx_ptr, &rx);
+        self.spim_end(ctx, transfer);
+    }
+
+    fn spim_exchange(&self, transfer: &Spim, i: u32, orc: u8) -> u8 {
+        let out = transfer.tx.get(i as usize).copied().unwrap_or(orc);
+        self.spi.as_ref().map_or(0xff, |(bus, _)| bus.transfer(u32::from(out)) as u8)
+    }
+
+    fn spim_frame(&self, ctx: &mut Ctx<'_>, mut transfer: Spim, orc: u8) {
+        let byte = self.spim_exchange(&transfer, transfer.frame, orc);
+        if transfer.frame < transfer.rx_max {
+            ctx.dma_write(transfer.rx_ptr.wrapping_add(transfer.frame), &[byte]);
+        }
+        transfer.frame += 1;
+        if transfer.frame == transfer.frames() {
+            self.spim_end(ctx, transfer);
+        } else {
+            let mut s = self.state.lock();
+            s.set(TXD_AMOUNT, transfer.frame.min(transfer.tx.len() as u32));
+            s.set(RXD_AMOUNT, transfer.frame.min(transfer.rx_max));
+            transfer.due += s.frame_ticks();
+            s.spim = Some(transfer);
+        }
+    }
+
+    fn spim_deselect(&self) {
+        if let Some((bus, _)) = &self.spi {
+            bus.select(None);
+        }
+    }
+
+    fn spim_end(&self, ctx: &mut Ctx<'_>, transfer: Spim) {
+        self.spim_deselect();
+        let mut s = self.state.lock();
+        s.set(TXD_AMOUNT, transfer.tx.len() as u32);
+        s.set(RXD_AMOUNT, transfer.rx_max);
+        if s.get(TXD_LIST) & 3 == 1 {
+            s.set(TXD_PTR, transfer.tx_ptr.wrapping_add(transfer.tx_max));
+        }
+        if s.get(RXD_LIST) & 3 == 1 {
+            s.set(RXD_PTR, transfer.rx_ptr.wrapping_add(transfer.rx_max));
         }
         ctx.fire(ENDTX);
         ctx.fire(ENDRX);
@@ -655,7 +731,12 @@ impl Peripheral for Serial {
             Some(UART) => self.uart_task(ctx, offset, false),
             Some(SPIM) => match offset {
                 START => self.spim_start(ctx),
-                STOP => ctx.fire(STOPPED),
+                STOP => {
+                    if self.state.lock().spim.take().is_some() {
+                        self.spim_deselect();
+                    }
+                    ctx.fire(STOPPED);
+                }
                 _ => {}
             },
             Some(SPIS) => self.spis_task(ctx, offset),
@@ -709,6 +790,10 @@ impl Peripheral for Serial {
                     s.tx_on = false;
                     s.rx_active = false;
                     s.rx_fifo.clear();
+                    if s.spim.take().is_some() {
+                        drop(s);
+                        self.spim_deselect();
+                    }
                 }
             }
             o => s.set(o, value),
@@ -744,8 +829,13 @@ impl Peripheral for Serial {
     fn reset(&self, _kind: ResetKind) {
         let mut s = self.state.lock();
         let tick = s.tick;
+        let selected = s.spim.is_some();
         *s = State::reset();
         s.tick = tick;
+        drop(s);
+        if selected {
+            self.spim_deselect();
+        }
     }
 
     fn save(&self, w: &mut ChunkWriter<'_>) -> Result<()> {
@@ -767,7 +857,19 @@ impl Peripheral for Serial {
         w.write_bool(s.spis_granted)?;
         w.write_u32(s.spis_rx)?;
         w.write_u32(s.spis_tx)?;
-        w.write_u64(s.tick)
+        w.write_u64(s.tick)?;
+        uart::save_in_flight(self.link.as_deref(), w)?;
+        w.write_bool(s.spim.is_some())?;
+        if let Some(t) = s.spim {
+            w.write_u32(t.tx_ptr)?;
+            w.write_u32(t.tx_max)?;
+            w.write_u32(t.rx_ptr)?;
+            w.write_u32(t.rx_max)?;
+            w.write_bytes(&t.tx)?;
+            w.write_u32(t.frame)?;
+            w.write_u64(t.due)?;
+        }
+        Ok(())
     }
 
     fn load(&self, r: &mut ChunkReader<'_>) -> Result<()> {
@@ -790,6 +892,33 @@ impl Peripheral for Serial {
         s.spis_rx = r.read_u32()?;
         s.spis_tx = r.read_u32()?;
         s.tick = r.read_u64()?;
+        uart::load_in_flight(self.link.as_deref(), r)?;
+        if r.read_bool()? {
+            let t = Spim {
+                tx_ptr: r.read_u32()?,
+                tx_max: r.read_u32()?,
+                rx_ptr: r.read_u32()?,
+                rx_max: r.read_u32()?,
+                tx: r.read_bytes()?.to_vec(),
+                frame: r.read_u32()?,
+                due: r.read_u64()?,
+            };
+            if !self.paced
+                || self.mode(&s) != Some(SPIM)
+                || t.frames() > 0xffff
+                || t.frame >= t.frames()
+                || t.tx.len() > t.tx_max as usize
+                || t.due <= s.tick
+            {
+                return Err(Error::State(String::from("nrf.serial: invalid SPIM transfer")));
+            }
+            s.spim = Some(t);
+        }
+        if self.paced
+            && let Some((bus, cs)) = &self.spi
+        {
+            bus.restore_select(s.spim.is_some().then_some(*cs));
+        }
         *self.state.lock() = s;
         Ok(())
     }
@@ -800,6 +929,9 @@ impl Peripheral for Serial {
 
     fn next_event(&self) -> Option<u64> {
         let s = self.state.lock();
+        if let Some(transfer) = &s.spim {
+            return Some(transfer.due);
+        }
         let tx = s.tx_active.then_some(s.tx_due);
         let rx = s.rx_active.then_some(s.rx_due);
         match (tx, rx) {
@@ -813,6 +945,18 @@ impl Peripheral for Serial {
         // Not `<=`: the transmitter and the receiver can both be due on one
         // tick, and the second is taken on a pass that does not move.
         if to < s.tick {
+            return;
+        }
+        if let Some(transfer) = s.spim.take() {
+            if transfer.due > to {
+                s.tick = to;
+                s.spim = Some(transfer);
+            } else {
+                s.tick = transfer.due;
+                let orc = s.get(ORC) as u8;
+                drop(s);
+                self.spim_frame(ctx, transfer, orc);
+            }
             return;
         }
         let tx = s.tx_active.then_some(s.tx_due).filter(|t| *t <= to);
@@ -867,7 +1011,7 @@ impl Serial {
 pub static CLASS: DeviceClass = DeviceClass {
     name: CLASS_NAME,
     version: STATE_VERSION,
-    summary: "nRF52 serial instance: UARTE/UART on a character port, SPIM/SPIS on an SPI bus, TWIM on an I2C bus, by ENABLE",
+    summary: "nRF52 serial instance: UARTE/UART on a port or UART link, SPIM/SPIS on an SPI bus, TWIM on an I2C bus, by ENABLE",
     properties: &[
         COMMON_PROPERTIES[0],
         COMMON_PROPERTIES[1],
@@ -882,6 +1026,24 @@ pub static CLASS: DeviceClass = DeviceClass {
             kind: ValueKind::Str,
             required: false,
             summary: "the character port the UART(E) uses",
+        },
+        PropertySpec {
+            name: "link",
+            kind: ValueKind::Str,
+            required: false,
+            summary: "the board UART link, mutually exclusive with port",
+        },
+        PropertySpec {
+            name: "side",
+            kind: ValueKind::Str,
+            required: false,
+            summary: "the end of the UART link, a (default) or b",
+        },
+        PropertySpec {
+            name: "paced",
+            kind: ValueKind::Bool,
+            required: false,
+            summary: "clock SPIM one byte at a time at FREQUENCY (default false)",
         },
         PropertySpec {
             name: "spi",
@@ -924,10 +1086,28 @@ fn build(props: &Props) -> Result<Block<Serial>> {
             "spi-twi" => Kind::SpiTwi,
             _ => Kind::Spi,
         };
-        let port = match r.optional_str("port")? {
-            Some(name) => Some(ports::attach(props, name)? as Arc<dyn CharDevice>),
+        let port_name = r.optional_str("port")?;
+        let link_name = r.optional_str("link")?;
+        let side = r.or_enum("side", "a", &["a", "b"])?;
+        if link_name.is_some() && (kind != Kind::Uart || port_name.is_some())
+            || link_name.is_none() && props.contains("side")
+        {
+            return Err(Error::Config {
+                at: String::from(CLASS_NAME),
+                message: String::from("link and side require a UART link without a host port"),
+            });
+        }
+        let link = match link_name {
+            Some(name) => Some(uart::links::attach(props, name)?.end(
+                if side == "a" { Side::A } else { Side::B }
+            )),
             None => None,
         };
+        let port = match port_name {
+            Some(name) => Some(ports::attach(props, name)? as Arc<dyn CharDevice>),
+            None => link.clone().map(|end| end as Arc<dyn CharDevice>),
+        };
+        let paced = r.or("paced", false)?;
         let cs = r.or_range("cs", 0u64, 0..=(spi::MAX_CHIP_SELECTS as u64 - 1))? as u8;
         let spi = match r.optional_str("spi")? {
             Some(name) => Some((spi::buses::attach(props, name)?, ChipSelect(cs))),
@@ -949,7 +1129,7 @@ fn build(props: &Props) -> Result<Block<Serial>> {
             Some(name) => Some(i2c::buses::attach(props, name)?),
             None => None,
         };
-        if kind == Kind::Uart && (spi.is_some() || spis.is_some() || i2c.is_some()) {
+        if kind == Kind::Uart && (paced || spi.is_some() || spis.is_some() || i2c.is_some()) {
             return Err(Error::Config {
                 at: String::from(CLASS_NAME),
                 message: String::from("a \"uart\" instance has no SPI or I2C peripheral"),
@@ -958,6 +1138,8 @@ fn build(props: &Props) -> Result<Block<Serial>> {
         Ok(Serial {
             kind,
             port,
+            link,
+            paced,
             spi,
             i2c,
             spis,
@@ -971,12 +1153,24 @@ glue!(
     periph::schema(CLASS_NAME)
         .prop(PropSchema::new("kind", ValueKind::Str).required().values(&["uart", "spi-twi", "spi"]))
         .prop(PropSchema::new("port", ValueKind::Str))
+        .prop(PropSchema::new("link", ValueKind::Str))
+        .prop(PropSchema::new("side", ValueKind::Str).values(&["a", "b"]))
+        .prop(PropSchema::new("paced", ValueKind::Bool))
         .prop(PropSchema::new("spi", ValueKind::Str))
         .prop(PropSchema::new("cs", ValueKind::Uint))
         .prop(PropSchema::new("spis", ValueKind::Str))
         .prop(PropSchema::new("spis-cs", ValueKind::Uint))
         .prop(PropSchema::new("i2c", ValueKind::Str))
 );
+
+// v1 had neither a UART link queue nor a SPIM transfer in progress.
+pub(crate) fn migrations(migrations: &mut crate::core::state::Migrations) -> Result<()> {
+    migrations.register(CLASS_NAME, 1, |r, out| {
+        out.extend_from_slice(r.take(r.remaining())?);
+        out.write_bytes(&[])?;
+        out.write_bool(false)
+    })
+}
 
 #[cfg(test)]
 mod tests;

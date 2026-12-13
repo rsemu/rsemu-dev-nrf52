@@ -24,10 +24,11 @@
 //!   once, `CTSTOP` `CTSTOPPED`.
 //! * **`RESETREAS`** latches what reset the chip, write one to clear: `DOG`
 //!   from the `dog` input (wire the watchdog's `reset` to it) and `SREQ` from
-//!   `sreq` (wire the core's `sysresetreq`). Either input's rising edge also
-//!   requests a reset of the machine — the nRF52 has no reset controller
-//!   besides this — and a warm reset keeps `RESETREAS`, `GPREGRET` and
-//!   `GPREGRET2`, which is what makes them the bootloader's mailbox.
+//!   `sreq` (wire the core's `sysresetreq`) and `RESETPIN` from the active-low
+//!   `nreset` pad. Each assertion requests a warm reset of this chip (the
+//!   whole machine when at top level), keeping `RESETREAS`, `GPREGRET` and
+//!   `GPREGRET2`. The `hold` output keeps the core stopped while the pad is
+//!   low. A board wires the pad explicitly, independently of UICR.PSELRESET.
 //! * Everything else at `0x400` and above — `LFCLKSRC`, `CTIV`, `TRACECONFIG`,
 //!   `HFXODEBOUNCE`, `LFRCMODE`, `POFCON`, `DCDCEN`, `DCDCEN0`, `RAM[n].POWER`
 //!   with its set/clear aliases, `RAMON`/`RAMONB` — is storage with the
@@ -42,6 +43,7 @@
 //! `nrf52.svd` and `nrf52840.svd` (nrfx v4.7.1, BSD-3-Clause, © Nordic
 //! Semiconductor ASA). No emulator source of any licence was consulted.
 
+use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -56,7 +58,7 @@ use crate::dev::nrf52::periph::{self, Block, COMMON_PROPERTIES, Ctx, Peripheral}
 use crate::machine::validate::{ClassSchema, PortDir};
 
 const CLASS_NAME: &str = "nrf.power";
-const STATE_VERSION: u32 = 1;
+const STATE_VERSION: u32 = 2;
 
 const HFCLKSTART: u32 = 0x000;
 const HFCLKSTOP: u32 = 0x004;
@@ -85,6 +87,8 @@ const GPREGRET2: u32 = 0x520;
 const LFCLKSRC: u32 = 0x518;
 const RAM: u32 = 0x900;
 
+/// `RESETREAS.RESETPIN`.
+pub const RESET_PIN: u32 = 1;
 /// `RESETREAS.DOG`.
 pub const RESET_DOG: u32 = 1 << 1;
 /// `RESETREAS.SREQ`.
@@ -93,8 +97,9 @@ pub const RESET_SREQ: u32 = 1 << 2;
 /// Storage from `0x400` to the end of the page, one word per register.
 const WORDS: usize = 0x300;
 
-/// The inputs: the watchdog's reset and the core's `SYSRESETREQ`.
-const INPUTS: [&str; 2] = ["dog", "sreq"];
+const INPUTS: [&str; 3] = ["dog", "sreq", "nreset"];
+const RESET_BITS: [u32; 3] = [RESET_DOG, RESET_SREQ, RESET_PIN];
+const NRESET: usize = 2;
 
 fn reset_words() -> Vec<u32> {
     let mut w = vec![0u32; WORDS];
@@ -111,15 +116,15 @@ fn reset_words() -> Vec<u32> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct State {
     words: Vec<u32>,
-    /// The inputs' levels, for edge detection.
-    inputs: [bool; 2],
+    /// Whether each reset source is asserted. An unwired nRESET is high.
+    inputs: [bool; 3],
 }
 
 impl State {
     fn reset() -> State {
         State {
             words: reset_words(),
-            inputs: [false; 2],
+            inputs: [false; 3],
         }
     }
 
@@ -136,7 +141,7 @@ impl State {
 #[derive(Debug)]
 pub struct Power {
     state: Mutex<State>,
-    machine: Mutex<Option<Arc<MachineReset>>>,
+    machine: Mutex<Option<(Arc<MachineReset>, String)>>,
 }
 
 impl Power {
@@ -238,29 +243,42 @@ impl Peripheral for Power {
         INPUTS.iter().position(|p| *p == port).map(|i| i as u32)
     }
 
-    fn set_input(&self, _ctx: &mut Ctx<'_>, line: u32, level: Level) {
-        let rose = {
+    fn outputs(&self) -> &[&'static str] {
+        &["hold"]
+    }
+
+    fn announce(&self, ctx: &mut Ctx<'_>) {
+        ctx.drive(0, Level::from_bool(self.state.lock().inputs[NRESET]));
+    }
+
+    fn set_input(&self, ctx: &mut Ctx<'_>, line: u32, level: Level) {
+        let i = line as usize;
+        let active = if i == NRESET { level.is_low() } else { level.is_high() };
+        {
             let mut s = self.state.lock();
-            let i = line as usize;
-            let rose = level.is_high() && !s.inputs[i];
-            s.inputs[i] = level.is_high();
-            if rose {
-                let bit = if i == 0 { RESET_DOG } else { RESET_SREQ };
-                let v = s.get(RESETREAS) | bit;
-                s.set(RESETREAS, v);
+            if s.inputs[i] == active {
+                return;
             }
-            rose
-        };
-        if rose {
+            s.inputs[i] = active;
+            if active {
+                let reason = s.get(RESETREAS) | RESET_BITS[i];
+                s.set(RESETREAS, reason);
+            }
+        }
+        if i == NRESET {
+            ctx.drive(0, Level::from_bool(active));
+        }
+        if active {
             let machine = self.machine.lock().clone();
-            if let Some(machine) = machine {
-                machine.request();
+            if let Some((machine, scope)) = machine {
+                machine.request_scope(&scope);
             }
         }
     }
 
     fn realize(&self, ctx: &mut RealizeCtx<'_>) -> Result<()> {
-        *self.machine.lock() = Some(ctx.machine_reset()?);
+        let scope = String::from(MachineReset::scope_of(ctx.path()));
+        *self.machine.lock() = Some((ctx.machine_reset()?, scope));
         Ok(())
     }
 
@@ -282,8 +300,10 @@ impl Peripheral for Power {
         for word in &s.words {
             w.write_u32(*word)?;
         }
-        w.write_bool(s.inputs[0])?;
-        w.write_bool(s.inputs[1])
+        for active in s.inputs {
+            w.write_bool(active)?;
+        }
+        Ok(())
     }
 
     fn load(&self, r: &mut ChunkReader<'_>) -> Result<()> {
@@ -291,7 +311,9 @@ impl Peripheral for Power {
         for word in &mut s.words {
             *word = r.read_u32()?;
         }
-        s.inputs = [r.read_bool()?, r.read_bool()?];
+        for active in &mut s.inputs {
+            *active = r.read_bool()?;
+        }
         *self.state.lock() = s;
         Ok(())
     }
@@ -334,8 +356,18 @@ pub fn schemas() -> Vec<ClassSchema> {
     vec![
         periph::schema(CLASS_NAME)
             .port(INPUTS[0], PortDir::In)
-            .port(INPUTS[1], PortDir::In),
+            .port(INPUTS[1], PortDir::In)
+            .port(INPUTS[NRESET], PortDir::In)
+            .port("hold", PortDir::Out),
     ]
+}
+
+// v1 had no nRESET pad. Restore with the pad released.
+pub(crate) fn migrations(migrations: &mut crate::core::state::Migrations) -> Result<()> {
+    migrations.register(CLASS_NAME, 1, |r, out| {
+        out.extend_from_slice(r.take(r.remaining())?);
+        out.write_bool(false)
+    })
 }
 
 #[cfg(test)]

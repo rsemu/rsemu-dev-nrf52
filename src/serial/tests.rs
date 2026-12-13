@@ -236,3 +236,98 @@
         t.poke(0x200, 1 << 7);
         assert_eq!(t.peek(0x200), 0);
     }
+
+    #[test]
+    fn uart_link_retries_on_hwfc_and_saves_pending_input() {
+        let hosts = Arc::new(HostObjects::new());
+        let (u, space) = block(&hosts, "uart", &[("link", "peer")]);
+        let peer = uart::links::open(&hosts, "peer").unwrap().end(Side::B);
+        u.poke(ENABLE, UARTE);
+        u.poke(BAUDRATE, 0x1000_0000);
+        u.poke(UART_CONFIG, 1);
+        assert_eq!(char_ticks(&u), 160);
+        put(&space, BUF, b"!");
+        u.poke(TXD_PTR, BUF);
+        u.poke(TXD_MAXCNT, 1);
+        let fill = vec![b'.'; uart::LINK_CAPACITY];
+        assert_eq!(u.peripheral().port.as_ref().unwrap().write(&fill), fill.len());
+        u.poke(STARTTX, 1);
+        run_for(&u, 160);
+        assert_eq!(u.peek(TXDRDY), 0);
+        assert_eq!(u.peek(ENDTX), 0);
+        assert_eq!(peer.read(&mut vec![0; fill.len()]), fill.len());
+        run_for(&u, 160);
+        assert_eq!(peer.read_byte(), Some(b'!'));
+        assert_eq!(u.peek(TXD_AMOUNT), 1);
+        assert_eq!(u.peek(ENDTX), 1);
+
+        assert_eq!(peer.write(b"rx"), 2);
+        u.poke(RXD_PTR, BUF);
+        u.poke(RXD_MAXCNT, 2);
+        u.poke(STARTRX, 1);
+        let fresh = Arc::new(HostObjects::new());
+        let (other, ram) = block(&fresh, "uart", &[("link", "peer")]);
+        periph::round_trip(&u, &other);
+        run_for(&other, 319);
+        assert_eq!(other.peek(ENDRX), 0);
+        run_for(&other, 1);
+        assert_eq!(other.peek(ENDRX), 1);
+        assert_eq!(get(&ram, BUF, 2), b"rx");
+    }
+
+    #[test]
+    fn uart_link_rejects_ambiguous_or_invalid_wiring() {
+        let props = Props::new().with("kind", "uart");
+        assert!(build(&props.clone().with("side", "b")).is_err());
+        let link = props.with("link", "peer");
+        assert!(build(&link.clone().with("side", "c")).is_err());
+        assert!(build(&link.with("port", "console")).is_err());
+        assert!(build(&Props::new().with("kind", "spi").with("link", "peer")).is_err());
+    }
+
+    #[test]
+    fn a_paced_spim_keeps_cs_across_frames_and_restore() {
+        let setup = || {
+            let hosts = Arc::new(HostObjects::new());
+            let props = Props::new().with_hosts(Arc::clone(&hosts))
+                .with("kind", "spi-twi").with("spi", "bus").with("paced", true);
+            let s = build(&props).unwrap();
+            let space = ram_space();
+            s.attach_bus(&space, RequesterId(7));
+            let slave = Arc::new(Not(Mutex::new(Vec::new())));
+            let bus = spi_buses::open(&hosts, "bus").unwrap();
+            bus.attach(ChipSelect(0), Arc::clone(&slave) as Arc<dyn SpiSlave>).unwrap();
+            (s, space, bus, slave)
+        };
+        let (s, space, bus, slave) = setup();
+        s.poke(ENABLE, SPIM);
+        s.poke(BAUDRATE, 0x8000_0000); // FREQUENCY = 8 MHz
+        put(&space, BUF, &[1, 2]);
+        s.poke(TXD_PTR, BUF);
+        s.poke(TXD_MAXCNT, 2);
+        s.poke(RXD_PTR, BUF + 0x10);
+        s.poke(RXD_MAXCNT, 3);
+        s.poke(ORC, 0x55);
+        s.poke(START, 1);
+        assert_eq!(bus.selected(), Some(ChipSelect(0)));
+        run_for(&s, 15);
+        assert!(slave.0.lock().is_empty());
+        run_for(&s, 1);
+        assert_eq!(*slave.0.lock(), [1]);
+        assert_eq!(get(&space, BUF + 0x10, 1), [0xfe]);
+        assert_eq!(s.peek(END), 0);
+        let (other, ram, restored, sink) = setup();
+        periph::round_trip(&s, &other);
+        assert_eq!(restored.selected(), Some(ChipSelect(0)));
+        run_for(&other, 32);
+        assert_eq!(*sink.0.lock(), [2, 0x55]);
+        assert_eq!(restored.selected(), None);
+        assert_eq!(get(&ram, BUF + 0x11, 2), [0xfd, 0xaa]);
+        assert_eq!((other.peek(TXD_AMOUNT), other.peek(RXD_AMOUNT)), (2, 3));
+        assert_eq!(other.peek(END), 1);
+        s.poke(STOP, 1);
+        assert_eq!(bus.selected(), None);
+        run_for(&s, 32);
+        assert_eq!(*slave.0.lock(), [1]);
+        assert_eq!(s.peek(STOPPED), 1);
+    }

@@ -110,6 +110,14 @@ impl Ficr {
         put(0x108, package as u32);
         put(0x10c, ram_kb as u32);
         put(0x110, flash_kb as u32);
+        // Nordic's MDK reads these before deciding whether to fall back to
+        // the CoreSight ROM table. nRF52832 AAE0 is revision 2, the first
+        // revision affected by anomaly 182 (nRF52832 Revision 2 Errata and
+        // nrfx v2.11.0, mdk/nrf52_erratas.h, BSD-3-Clause).
+        if part == 0x52832 {
+            put(0x130, 0x06);
+            put(0x134, 0x06);
+        }
         for (i, v) in TEMP_CAL.iter().enumerate() {
             put(0x404 + 4 * i, *v);
         }
