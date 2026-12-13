@@ -10,6 +10,18 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.4](https://github.com/rsemu/rsemu-dev-nrf52/compare/v0.2.3...v0.2.4) - 2026-12-13
+
+### Added
+
+- *(machine)* register the family version with the catalog
+- expose the crate version for snapshot metadata
+- *(dev-nrf52)* compose the nrf52832 as a board coprocessor
+
+### Other
+
+- require rsemu-core 0.2.3 for versioned registration
+- *(machine)* format the nRF52832 template registration
 ## [0.2.3](https://github.com/rsemu/rsemu-dev-nrf52/compare/v0.2.2...v0.2.3) - 2026-12-13
 
 ### Other
