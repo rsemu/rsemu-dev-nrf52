@@ -36,7 +36,7 @@
 #   AAR are one `nrf.ccm` at ID 15 the same way.
 # * **The RADIO is packet-level.** `nrf.radio` sends and receives whole
 #   packets, timed at the bit rate, on the air called `air` ("radio"): the
-#   embedder opens it (`rsemu::dev::nrf52::air::open`) to collect what the
+#   embedder opens it (`rsemu_dev_nrf52::air::open`) to collect what the
 #   board transmits and to post, through the record/replay seam, what it
 #   receives. Nothing RF is modelled.
 # * **What is not here** is mapped as `nrf.absent`, reading zero: NFCT,
