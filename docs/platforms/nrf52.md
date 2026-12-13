@@ -44,7 +44,7 @@ No emulator source of any licence was consulted (`ROADMAP.md` §1).
 
 ## How the model is put together
 
-`src/dev/nrf52/periph.rs` is the shape every Nordic block shares, written
+`src/periph.rs` is the shape every Nordic block shares, written
 once: `TASKS_*` below `0x100`, `EVENTS_*` from `0x100`, `SHORTS` at `0x200`,
 `INTEN`/`INTENSET`/`INTENCLR` at `0x300`–`0x308`, one level-sensitive
 interrupt per instance, the instance ID that is at once the base address
@@ -150,4 +150,4 @@ property gives (`"radio"` on both boards). The embedder opens the same name
 
 A peer that must answer within the 150 µs turnaround runs the machine at a
 scheduler quantum shorter than that, since it can only post between rounds.
-`src/dev/nrf52/air.rs` has the payload format and the argument.
+`src/air.rs` has the payload format and the argument.
