@@ -314,6 +314,10 @@ pub trait Peripheral: Send + Sync + fmt::Debug + Sized + 'static {
         None
     }
 
+    /// The machine has wired this input. A wire starting low may deliver
+    /// its first level only when it changes or a snapshot is loaded.
+    fn input_connected(&self, _line: u32) {}
+
     /// Input `line` is now at `level`.
     fn set_input(&self, ctx: &mut Ctx<'_>, line: u32, level: Level) {
         let _ = (ctx, line, level);
@@ -985,6 +989,7 @@ impl<P: Peripheral> Device for Block<P> {
 
     fn sink(&self, port: &str, sources: &[WireId]) -> Option<SinkPin> {
         let line = self.shared.p.input(port)?;
+        self.shared.p.input_connected(line);
         let sink: Arc<dyn WireSink> = Arc::new(Input {
             shared: Arc::clone(&self.shared),
             fan: FanIn::new(sources),

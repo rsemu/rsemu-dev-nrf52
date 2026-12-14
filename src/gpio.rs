@@ -414,6 +414,13 @@ impl Peripheral for Gpio {
         (pin < self.pins(p) && format!("{pin}") == rest).then_some(p as u32 * 32 + pin)
     }
 
+    fn input_connected(&self, line: u32) {
+        // A low wire overrides the pull-up even before its first edge.
+        let mut s = self.state.lock();
+        s.ports[(line / 32) as usize].wired |= 1 << (line % 32);
+        s.level = s.levels();
+    }
+
     fn set_input(&self, ctx: &mut Ctx<'_>, line: u32, level: Level) {
         let mut s = self.state.lock();
         let port = &mut s.ports[(line / 32) as usize];
