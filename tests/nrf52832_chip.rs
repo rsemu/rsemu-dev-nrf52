@@ -128,6 +128,48 @@ fn reset_holds_only_the_chip_and_gpio_crosses_the_board() {
 }
 
 #[test]
+fn reset_after_load_rewinds_the_rng_to_the_same_chip_seed() {
+    fn draw(m: &mut Machine) -> u64 {
+        const RNG: u64 = 0x4000_d000;
+        poke(m, MEM, RNG + 0x200, 1); // VALRDY_STOP
+        poke(m, MEM, RNG + 0x100, 0);
+        poke(m, MEM, RNG, 1); // START
+        run(m);
+        assert_eq!(peek(m, MEM, RNG + 0x100), 1); // VALRDY
+        peek(m, MEM, RNG + 0x508)
+    }
+
+    let (mut original, _) = board();
+    release(&mut original);
+    // Drive the return line so both GPIOs have sampled the board's wiring.
+    poke(&original, MEM, OUT, 1 << 5);
+    poke(&original, MEM, DIR, 1 << 5);
+    run(&mut original);
+    let first = draw(&mut original);
+    let (mut restored, _) = board();
+    restored.load(&original.save().unwrap()).unwrap();
+    assert_eq!(
+        original.state_hash().unwrap(),
+        restored.state_hash().unwrap()
+    );
+    assert_eq!(draw(&mut original), draw(&mut restored));
+    assert_eq!(
+        original.state_hash().unwrap(),
+        restored.state_hash().unwrap()
+    );
+    for m in [&mut original, &mut restored] {
+        poke(m, "ctl", OUT, 1 << 7); // assert nRESET
+        run(m);
+        release(m);
+        assert_eq!(draw(m), first);
+    }
+    assert_eq!(
+        original.state_hash().unwrap(),
+        restored.state_hash().unwrap()
+    );
+}
+
+#[test]
 fn uarte_meets_a_board_peer_at_one_mbaud() {
     let (mut m, peer) = board();
     release(&mut m);

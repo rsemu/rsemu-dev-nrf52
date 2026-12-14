@@ -190,7 +190,9 @@ impl Peripheral for Rng {
         let running = r.read_bool()?;
         let config = r.read_u32()? & 1;
         let value = r.read_u32()? & 0xff;
-        let mut stream = Stream::new(0);
+        // A snapshot stores the position. Keep the seed that realize
+        // derived from the board and this RNG's path for the next reset.
+        let mut stream = self.state.lock().stream;
         stream.load(r)?;
         let mut s = self.fresh(stream);
         s.running = running;
