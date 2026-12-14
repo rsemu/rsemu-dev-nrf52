@@ -10,6 +10,13 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.6](https://github.com/rsemu/rsemu-dev-nrf52/compare/v0.2.5...v0.2.6) - 2026-12-14
+
+### Fixed
+
+- *(dev-nrf52)* recognize GPIO inputs wired low before the first edge
+- *(dev-nrf52)* map the Nordic ROM table IDs for errata checks
+- *(dev-nrf52)* retain the RNG reset seed across snapshot loads
 ## [0.2.5](https://github.com/rsemu/rsemu-dev-nrf52/compare/v0.2.4...v0.2.5) - 2026-12-13
 
 ### Other
