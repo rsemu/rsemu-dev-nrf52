@@ -97,6 +97,8 @@ fn reset_holds_only_the_chip_and_gpio_crosses_the_board() {
     assert_eq!(peek(&m, MEM, BOOTS), 1);
     assert_eq!(peek(&m, MEM, 0x1000_0130), 6);
     assert_eq!(peek(&m, MEM, 0x1000_0134), 6);
+    assert_eq!(peek(&m, MEM, 0xf000_0fe0), 6);
+    assert_eq!(peek(&m, MEM, 0xf000_0fe8) & 0xf0, 0x50);
     poke(&m, MEM, PIN_CNF + 4 * 4, 0);
     assert_eq!(peek(&m, MEM, IN), 1 << 4);
     poke(&m, "ctl", PIN_CNF + 4 * 8, 0);

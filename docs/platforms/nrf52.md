@@ -31,6 +31,12 @@ UARTE0 is the console.
   before any of it was opened. Register offsets, field layouts, reset values,
   interrupt numbers and the FICR's enumerations and factory calibration words
   came from there. No code from it is reproduced.
+* The [nRF52832](https://docs.nordicsemi.com/r/bundle/errata_nrf52832_rev2/page/err/nrf52832/rev2/latest/err_832.html)
+  and [nRF52840](https://docs.nordicsemi.com/r/bundle/errata_nrf52840_rev2/page/err/nrf52840/rev2/latest/err_840.html)
+  Revision 2 errata identify the production builds. Nordic's
+  [revision checks](https://devzone.nordicsemi.com/f/nordic-q-a/55614/how-to-apply-nordic-software-workarounds-errata-for-a-given-hardware-revision-in-the-field/227618)
+  and [MDK errata tables](https://github.com/NordicSemiconductor/nrfx/blob/v2.11.0/mdk/nrf52_erratas.h)
+  give the identifiers used during startup.
 * FIPS-197 for the AES the ECB block runs (through `purecrypto`).
 * For the RADIO, CCM and AAR: the **nRF52840 Product Specification** v1.1
   (§6.20 RADIO, §6.4 CCM, §6.2 AAR) and the MDK's `nrf52.svd` and
@@ -76,7 +82,7 @@ with its next compare, character or timeout as its next event; nothing polls.
 | --- | --- | --- |
 | `nrf.power` | CLOCK + POWER (ID 0) | Oscillators "start" inside their task with the event set; `RESETREAS` latches `DOG` and `SREQ` from its `dog`/`sreq` inputs, which also reset the machine; `GPREGRET`/`GPREGRET2` survive a warm reset. |
 | `nrf.nvmc` | NVMC, flash, UICR | Write-enable, program (bits only clear), page erase, erase-all, erase-UICR; flash and UICR are RAM-backed for reads with a write-side handler; a debugger's store is the loader's door. Instant. |
-| `nrf.ficr` | FICR | Part code, variant, package, sizes, `DEVICEID`/`ER`/`IR`/`DEVICEADDR` drawn from the board `seed`. |
+| `nrf.ficr` | FICR and SoC ROM table | Part code, variant, package, sizes, CoreSight IDs, `DEVICEID`/`ER`/`IR`/`DEVICEADDR` drawn from the board `seed`. |
 | `nrf.gpio` | P0, P1, GPIOTE | A wire per pin out (`p0_N`) and in (`in0_N`); GPIOTE task channels own their pins, event channels see edges; SENSE, `LATCH`, `DETECTMODE`, `EVENTS_PORT`. |
 | `nrf.timer` | TIMER0–4 | Timer and counter modes, prescaler phase kept, 8–32-bit, 4 or 6 CC, both shortcut families. |
 | `nrf.rtc` | RTC0–2 | 24-bit, prescaler, `TICK`/`OVRFLW`/`COMPARE`, `EVTEN` routing to the PPI. |
@@ -89,6 +95,18 @@ with its next compare, character or timeout as its next event; nothing polls.
 | `nrf.radio` | RADIO (ID 1) | Packet level: the PS's state machine and `STATE`, the shortcuts, `MODE` sampled at `TXEN`/`RXEN`, ramp-up 140 µs (40 µs fast), `tTXDIS` 6/4 µs, 1 or 2 Mbit/s bit timing, `PCNF0`/`PCNF1` packing with `MAXLEN` truncation and `PDUSTAT`, logical addresses, the CRC of `CRCCNF`/`CRCPOLY`/`CRCINIT`, TIFS enforced through `END_DISABLE` + `DISABLED_TXEN`/`RXEN`, device address match, RSSI. Packets go to and come from an air door (`air = "radio"`). |
 | `nrf.ccm` | CCM + AAR (ID 15) | `ENABLE` picks: the CCM reads the PS's data structure (key, 39-bit counter, direction, IV) at `KSGEN` and encrypts or decrypts a packet at `CRYPT` as Bluetooth LE's AES-CCM, with `MICSTATUS`; the AAR resolves the address at `ADDRPTR + 3` against `NIRK` IRKs. Both inside the task. |
 | `nrf.absent` | everything else | Reads zero, ignores writes. |
+
+## Revision checks
+
+Firmware can read the 4 KiB `ficr.romtable` region at `0xf0000000` on both
+boards and on the nRF52832 chip template. The table exposes the CoreSight
+identification registers and an empty component list. Writes have no effect.
+
+The nRF52832 AAE0 reports 6 in both FICR words at offsets `0x130` and
+`0x134`. Its ROM table reports part 6 and revision 5 in `PIDR2[7:4]`, a
+value shared with the first production revision. The nRF52840 AAD0 uses
+FICR values 8 and 3. The model mirrors that identity in its ROM table
+because Nordic's MDK checks FICR directly on this part.
 
 ## Not here
 

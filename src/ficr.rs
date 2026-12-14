@@ -14,6 +14,10 @@
 //! twice is the same chip twice and `-p seed=…` makes another one. The rest
 //! comes from properties, with the 52832's values as defaults.
 //!
+//! The second region, `romtable`, holds the SoC identification registers
+//! at `0xF0000000`. Nordic's MDK reads some of them even when the FICR
+//! identifies the chip. The debug component list is empty.
+//!
 //! Writes are ignored. Nothing here has state, so the class saves nothing.
 //!
 //! Sources: the PS sections above; offsets, enumerations and the calibration
@@ -68,6 +72,7 @@ impl MemOps for Page {
 #[derive(Debug)]
 pub struct Ficr {
     region: RegionRef,
+    romtable: RegionRef,
 }
 
 impl Ficr {
@@ -110,20 +115,39 @@ impl Ficr {
         put(0x108, package as u32);
         put(0x10c, ram_kb as u32);
         put(0x110, flash_kb as u32);
-        // Nordic's MDK reads these before deciding whether to fall back to
-        // the CoreSight ROM table. nRF52832 AAE0 is revision 2, the first
-        // revision affected by anomaly 182 (nRF52832 Revision 2 Errata and
-        // nrfx v2.11.0, mdk/nrf52_erratas.h, BSD-3-Clause).
-        if part == 0x52832 {
-            put(0x130, 0x06);
-            put(0x134, 0x06);
+        // The shipped boards model Revision 2 silicon. Nordic DevZone
+        // case 55614 and nrfx v2.11.0 mdk/nrf52_erratas.h (anomaly 182):
+        // the 52832 AAE0 has FICR revision 6 but shares ROM revision 5
+        // with Revision 1. The MDK identifies the 52840 AAD0 by FICR
+        // alone, so expose that same identity through its ROM table.
+        let identity = match part {
+            0x52832 => Some((6u8, 6, 5)),
+            0x52840 => Some((8u8, 3, 3)),
+            _ => None,
+        };
+        let mut rom = vec![0u8; 0x1000];
+        if let Some((die, ficr_rev, rom_rev)) = identity {
+            put(0x130, u32::from(die));
+            put(0x134, ficr_rev);
+            // Arm CoreSight Architecture Specification, class 1 ROM table.
+            // Each ID byte occupies the low byte of a little-endian word.
+            // Nordic's JEP106 code is 0x44 with two continuation bytes.
+            rom[0xfd0] = 2;
+            rom[0xfe0] = die;
+            rom[0xfe4] = 0x40;
+            rom[0xfe8] = (rom_rev << 4) | 0x0c;
+            rom[0xff0] = 0x0d;
+            rom[0xff4] = 0x10;
+            rom[0xff8] = 0x05;
+            rom[0xffc] = 0xb1;
         }
         for (i, v) in TEMP_CAL.iter().enumerate() {
             put(0x404 + 4 * i, *v);
         }
         put(0x450, 0xffff_ff5f); // NFC.TAGHEADER0: Nordic's manufacturer ID
         let region = Arc::new(Region::io("ficr", FICR_BYTES, Arc::new(Page(page))));
-        Ok(Ficr { region })
+        let romtable = Arc::new(Region::io("romtable", 0x1000, Arc::new(Page(rom))));
+        Ok(Ficr { region, romtable })
     }
 }
 
@@ -139,7 +163,11 @@ impl Device for Ficr {
     fn reset(&self, _kind: ResetKind) {}
 
     fn region(&self, name: &str) -> Option<RegionRef> {
-        matches!(name, "" | "regs").then(|| Arc::clone(&self.region))
+        match name {
+            "" | "regs" => Some(Arc::clone(&self.region)),
+            "romtable" => Some(Arc::clone(&self.romtable)),
+            _ => None,
+        }
     }
 }
 
@@ -200,7 +228,8 @@ pub fn schemas() -> Vec<ClassSchema> {
             .prop(PropSchema::new("flash-kb", ValueKind::Uint))
             .prop(PropSchema::new("seed", ValueKind::Uint))
             .region("")
-            .region("regs"),
+            .region("regs")
+            .region("romtable"),
     ]
 }
 

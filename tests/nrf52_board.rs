@@ -140,6 +140,38 @@ fn pin17(m: &Machine) -> bool {
 }
 
 #[test]
+fn firmware_can_read_the_rom_table_to_select_nordic_errata() {
+    // The MDK checks PIDR0 with a byte load and PIDR2 with a word load.
+    let program = [
+        0x03, 0x48, // ldr r0, [pc, #12]
+        0x04, 0x49, // ldr r1, [pc, #16]
+        0x02, 0x78, // ldrb r2, [r0]
+        0x0a, 0x60, // str r2, [r1]
+        0x82, 0x68, // ldr r2, [r0, #8]
+        0x4a, 0x60, // str r2, [r1, #4]
+        0x30, 0xbf, // wfi
+        0xfe, 0xe7, // b .
+        0xe0, 0x0f, 0x00, 0xf0, // PIDR0
+        0x00, 0x01, 0x00, 0x20, // results in RAM
+    ];
+    for (board, part, ficr_rev, pidr2) in [("nrf52832", 6, 6, 0x5c), ("nrf52840", 8, 3, 0x3c)] {
+        let (mut m, _port) = boot(board, image(&program));
+        run_us(&mut m, 1000);
+        assert_eq!(peek(&m, 0x2000_0100), part, "{board} PIDR0");
+        assert_eq!(peek(&m, 0x2000_0104), pidr2, "{board} PIDR2");
+        assert_eq!(peek(&m, 0x1000_0130), part);
+        assert_eq!(peek(&m, 0x1000_0134), ficr_rev);
+        let mem = m.space("mem").unwrap();
+        mem.write(0xf000_0fe0, Width::U32, 0, MemAttrs::DEFAULT)
+            .unwrap();
+        assert_eq!(peek(&m, 0xf000_0fe0), part);
+        assert_eq!(peek(&m, 0xf000_0fe4), 0x40);
+        assert_eq!(peek(&m, 0xf000_0fec), 0);
+        assert_eq!(peek(&m, 0xf000_0ffc), 0xb1);
+    }
+}
+
+#[test]
 fn a_timer_compare_toggles_a_pin_through_the_ppi_while_the_core_sleeps() {
     for board in ["nrf52832", "nrf52840"] {
         let (mut m, _port) = boot(board, image(&PPI_PROGRAM));

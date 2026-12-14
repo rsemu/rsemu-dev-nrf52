@@ -150,6 +150,7 @@ machine "nrf52840" {
   map mem 0x4006e000 size 4K = errata
   map mem 0x50000500 size 0x300 = gpio.p0   # P0 at 0x50000000; OUT is at +0x504
   map mem 0x50000800 size 0x300 = gpio.p1   # P1 at 0x50000300
+  map mem 0xf0000000 size 4K = ficr.romtable
 
   # ---------------------------------------------------------------------
   # Interrupts: interrupt n is instance n (nrf52840_vectors.h)
