@@ -243,6 +243,15 @@ impl Peripheral for Power {
         INPUTS.iter().position(|p| *p == port).map(|i| i as u32)
     }
 
+    fn input_connected(&self, line: u32) {
+        if line as usize == NRESET {
+            // A wire starts low and may have no edge before the first boot.
+            // Hold the core without inventing a falling edge in RESETREAS.
+            // The initial sweep releases it if the board drives or pulls high.
+            self.state.lock().inputs[NRESET] = true;
+        }
+    }
+
     fn outputs(&self) -> &[&'static str] {
         &["hold"]
     }

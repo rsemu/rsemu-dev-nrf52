@@ -23,7 +23,7 @@ machine "ble-board" {
   map ctl 0x50000500 size 0x300 = pins.p0
 
   instance ble = nrf52832(firmware = "ble-fw", link = "board-uart", spi0 = "board-spi")
-  wire pins.p0_6 -> ble.power.nreset { pull = "up" }
+  # nRESET
   wire pins.p0_7 -> ble.gpio.in0_4
   wire ble.gpio.p0_5 -> pins.in0_8
 }
@@ -34,10 +34,15 @@ const OUT: u64 = 0x5000_0504;
 const IN: u64 = 0x5000_0510;
 const DIR: u64 = 0x5000_0514;
 const PIN_CNF: u64 = 0x5000_0700;
+const RESETREAS: u64 = 0x4000_0400;
 const UART: u64 = 0x4000_2000;
 const MEM: &str = "ble.mem";
 
 fn board() -> (Machine, Arc<LinkEnd>) {
+    board_with_reset(r#"wire pins.p0_6 -> ble.power.nreset { pull = "up" }"#)
+}
+
+fn board_with_reset(wire: &str) -> (Machine, Arc<LinkEnd>) {
     // Count each boot in RAM, then wait for an interrupt.
     let mut image = vec![0xff; 0x100];
     image[..4].copy_from_slice(&0x2001_0000u32.to_le_bytes());
@@ -58,7 +63,7 @@ fn board() -> (Machine, Arc<LinkEnd>) {
         .end(Side::A);
     let machine = build(
         "ble-board.machine",
-        BOARD,
+        &BOARD.replace("# nRESET", wire),
         &catalog::registry().unwrap(),
         &options,
     )
@@ -91,6 +96,41 @@ fn release(m: &mut Machine) {
 }
 
 #[test]
+fn nreset_low_at_power_on_holds_the_core_across_a_snapshot() {
+    // With no pull the wire starts low. Enabling the output with OUT = 0
+    // sends no edge, so the first notification comes from loading the wire.
+    let wire = "wire pins.p0_6 -> ble.power.nreset";
+    let (mut original, _) = board_with_reset(wire);
+    poke(&original, "ctl", DIR, 1 << 6);
+    run(&mut original);
+    assert_eq!(peek(&original, MEM, BOOTS), 0);
+
+    let (mut restored, _) = board_with_reset(wire);
+    restored.load(&original.save().unwrap()).unwrap();
+    for m in [&mut original, &mut restored] {
+        run(m);
+        assert_eq!(peek(m, MEM, BOOTS), 0);
+        release(m);
+        assert_eq!(peek(m, MEM, BOOTS), 1);
+        assert_eq!(peek(m, MEM, RESETREAS), 0, "no falling edge");
+    }
+    assert_eq!(
+        original.state_hash().unwrap(),
+        restored.state_hash().unwrap()
+    );
+}
+
+#[test]
+fn unwired_and_high_nreset_boot_without_a_reset_reason() {
+    for wire in ["", r#"wire vcc -> ble.power.nreset { pull = "up" }"#] {
+        let (mut m, _) = board_with_reset(wire);
+        run(&mut m);
+        assert_eq!(peek(&m, MEM, BOOTS), 1);
+        assert_eq!(peek(&m, MEM, RESETREAS), 0);
+    }
+}
+
+#[test]
 fn reset_holds_only_the_chip_and_gpio_crosses_the_board() {
     let (mut m, _) = board();
     release(&mut m);
@@ -106,7 +146,7 @@ fn reset_holds_only_the_chip_and_gpio_crosses_the_board() {
     poke(&m, MEM, OUT, 1 << 5);
     assert_eq!(peek(&m, "ctl", IN), 1 << 8);
 
-    poke(&m, MEM, 0x4000_0400, 1); // clear RESETPIN
+    poke(&m, MEM, RESETREAS, 1); // clear RESETPIN
     poke(&m, MEM, 0x4000_051c, 0xb1); // GPREGRET
     poke(&m, "ctl", OUT, 1 << 7); // nRESET low
     run(&mut m);
@@ -114,7 +154,7 @@ fn reset_holds_only_the_chip_and_gpio_crosses_the_board() {
     assert_eq!(peek(&m, MEM, DIR), 0);
     assert_eq!(peek(&m, "ctl", DIR), (1 << 6) | (1 << 7));
     assert_eq!(peek(&m, "ctl", IN), 0);
-    assert_eq!(peek(&m, MEM, 0x4000_0400), 1);
+    assert_eq!(peek(&m, MEM, RESETREAS), 1);
     assert_eq!(peek(&m, MEM, 0x4000_051c), 0xb1);
 
     let (mut restored, _) = board();
